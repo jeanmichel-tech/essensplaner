@@ -1,0 +1,138 @@
+# Abendessen
+
+Unser Wochenplan fürs Abendessen, für zwei Handys. Eine statische Web-App (GitHub Pages), die gemeinsamen Daten liegen in Supabase (Free-Tier). Keine Anmeldung, kein KI-Aufruf: Vorschläge kommen aus festen Regeln, Claude ist nur über die Zwischenablage angebunden.
+
+**Bereiche:** Woche · Einkauf · Vorrat · Rezepte · Log, dazu Einstellungen (Zahnrad oben rechts).
+
+---
+
+## Einrichtung (einmalig, ca. 20 Minuten)
+
+### 1. Datenbank in Supabase anlegen
+
+1. Auf [supabase.com](https://supabase.com) ein kostenloses Konto anlegen.
+2. **New project**: Name z. B. `abendessen`, Region **Central EU (Frankfurt)**, ein Datenbank-Passwort vergeben (das braucht die App nicht, nur gut aufheben).
+3. Links **SQL Editor** → **New query**. Den kompletten Inhalt von [`supabase/schema.sql`](supabase/schema.sql) hineinkopieren → **Run**.
+4. Unten im Ergebnis steht eine Zeile `code` mit 32 Zeichen. Das ist euer **Haushalts-Code**. Kopieren und sicher aufheben (z. B. im Passwort-Manager).
+   Später noch einmal ansehen: `select code from public.haushalt;` im SQL Editor.
+5. **Project Settings → Data API**: die **Project URL** kopieren (`https://….supabase.co`).
+   **Project Settings → API Keys**: den **anon**- oder **publishable**-Key kopieren. *Nicht* den `service_role`- oder `secret`-Key nehmen.
+
+> Der anon-Key landet im Browser und ist für sich allein harmlos: Ohne Haushalts-Code lassen die Zugriffsregeln der Datenbank nichts lesen oder schreiben.
+
+### 2. App auf GitHub veröffentlichen
+
+1. Auf [github.com](https://github.com) ein neues Repository anlegen, Name z. B. `essensplaner`, **Public** (GitHub Pages ist nur für öffentliche Repos kostenlos; im Code stehen keine Geheimnisse).
+2. Im Projektordner im Terminal:
+
+   ```bash
+   git init -b main
+   ```
+
+   ```bash
+   git add -A && git commit -m "Abendessen-App"
+   ```
+
+   ```bash
+   git remote add origin https://github.com/DEIN-NAME/essensplaner.git
+   ```
+
+   ```bash
+   git push -u origin main
+   ```
+
+3. Im Repository auf GitHub: **Settings → Secrets and variables → Actions → New repository secret**, zweimal:
+   - `VITE_SUPABASE_URL` = die Project URL aus Schritt 1.5
+   - `VITE_SUPABASE_ANON_KEY` = der anon/publishable-Key aus Schritt 1.5
+4. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+5. **Actions** → „Veröffentlichen“ → **Run workflow** (oder einfach erneut pushen). Nach 1–2 Minuten ist die Seite online unter
+   `https://DEIN-NAME.github.io/essensplaner/`
+
+Jeder weitere `git push` auf `main` testet und veröffentlicht automatisch neu.
+
+### 3. Euer gemeinsamer Link
+
+```
+https://DEIN-NAME.github.io/essensplaner/#k=EUER-HAUSHALTS-CODE
+```
+
+Der Teil hinter `#` wird nie an GitHub geschickt. Den Link nur privat weitergeben (z. B. per Signal/WhatsApp an deine Partnerin oder deinen Partner). Wer ihn hat, kann alles lesen und ändern.
+
+### 4. Auf dem Handy speichern
+
+**iPhone (Safari):** Link in **Safari** öffnen (nicht in WhatsApp-Vorschau oder Chrome) → Teilen-Symbol → **Zum Home-Bildschirm** → Hinzufügen.
+
+**Android (Chrome):** Link in Chrome öffnen → Menü ⋮ → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
+
+Danach startet die App wie eine normale App mit dem Teller-Icon. Fragt sie doch nach dem Code, den Link oder nur den Code einfügen, er wird dann auf dem Gerät gespeichert.
+
+Beim ersten Bewerten fragt die App einmal pro Handy „Wer bist du?“. Der Name steht an euren Bewertungen und lässt sich in den Einstellungen ändern.
+
+---
+
+## So funktioniert's
+
+| Bereich | Was passiert |
+|---|---|
+| **Woche** | 7 Abende (Mo–So). „Vorschlag“ füllt einen freien Abend, „Neu würfeln“ tauscht aus, „Selbst wählen“ per Liste. Bei heute und vergangenen Abenden „Gegessen?“ antippen, das schreibt ins Log. |
+| **Einkauf** | Zutaten der Abende ab heute, gleiche Zutaten zusammengerechnet (g/kg, ml/l, Stück …). Was im Vorrat „da“ ist, fehlt. Abhaken ist für beide sichtbar. Abgehakte können mit einem Tipp in den Vorrat als „da“. |
+| **Vorrat** | Pro Zutat „da“, „fast leer“ oder „leer“. Nochmal tippen entfernt den Status. Neue Zutaten über das Suchfeld. |
+| **Rezepte** | Titel, Zutaten (Menge + Name, auch mehrere Zeilen auf einmal einfügbar), Schritte, Dauer, Geräte, Tags, Quelle/Link. Bewertung 1–5 Sterne + Notiz pro Person. |
+| **Log** | Wann ihr was gegessen habt. Nachtragen und Löschen möglich. |
+
+**Regeln für Vorschläge** (in [`src/regeln.js`](src/regeln.js)):
+- Kein Fisch: Tag „Fisch“/„Meeresfrüchte“ oder Fisch in den Zutaten (Lachs, Garnelen …). Fischsauce, Lachsschinken und Muschelnudeln zählen nicht.
+- Nicht innerhalb von 7 Tagen nach dem letzten Essen und nicht zweimal in derselben Woche.
+- Gut bewertete Rezepte kommen häufiger dran (Gewicht = Sterne², unbewertet zählt wie 3 Sterne).
+
+**Mit Claude planen:** Der Knopf kopiert einen Text mit Rezeptnamen, Bewertungen, Log der letzten 30 Tage und Vorrat. In Claude einfügen. Claude antwortet mit JSON wie
+`{"woche": [{"tag": "Montag", "rezept": "Spaghetti Bolognese"}, {"tag": "Dienstag", "rezept": "frei"}]}`.
+Die Antwort unter „Plan von Claude einfügen“ einfügen. Ein Codeblock oder Text drumherum stört nicht. Bei Fehlern sagt die App genau, welcher Eintrag nicht passt, und übernimmt dann nichts.
+
+---
+
+## Pflege und Probleme
+
+- **Supabase pausiert** kostenlose Projekte nach etwa 7 Tagen ohne Zugriff. Bei täglicher Nutzung passiert das nicht. Falls doch: App zeigt „Keine Verbindung“ → im Supabase-Dashboard beim Projekt **Restore** klicken, ein paar Minuten warten.
+- **„Dieser Code passt zu keinem Haushalt“:** Link prüfen (Code vollständig?). Im SQL Editor `select code from public.haushalt;`.
+- **Code wechseln** (z. B. wenn der Link in falsche Hände geraten ist): Im SQL Editor die zwei Zeilen am Ende von `schema.sql` unter „Code wechseln“ ausführen, dann den neuen Link verschicken und auf beiden Handys in den Einstellungen „Anderen Haushalts-Code eingeben“.
+- **„Nicht gespeichert: …“** nach dem Einrichten: Prüfen, ob `schema.sql` komplett durchgelaufen ist. Erscheint ein Hinweis auf CORS oder `x-haushalt`, bitte melden: Dann muss der Code-Header anders übergeben werden.
+- **Neue Version kommt nicht an:** App einmal ganz schließen und neu öffnen. Der Offline-Speicher lädt die Seite beim Start neu, sobald Netz da ist.
+
+## Lokal entwickeln
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env.local
+```
+
+Werte in `.env.local` eintragen (die Datei wird nicht in Git gespeichert). Ohne Werte startet die App im **Demo-Modus**: Daten nur in diesem Browser.
+
+```bash
+npm run dev
+```
+
+```bash
+npm test
+```
+
+## Dateien
+
+```
+index.html                 Einstieg
+public/                    Manifest, Service Worker, Icons, Startbild
+src/main.js                Navigation, Haushalts-Code, Abgleich alle 30 s
+src/db.js                  Supabase bzw. Demo-Speicher
+src/regeln.js              Vorschlagsregeln
+src/einkauf.js             Mengen lesen und zusammenfassen
+src/claude.js              Text für Claude, JSON-Plan einlesen
+src/ansichten/             Die Bildschirme
+src/style.css              Gestaltung „Emaille“ (hell und dunkel)
+supabase/schema.sql        Tabellen und Zugriffsregeln
+tests/                     Tests für Regeln, Einkauf und Claude-Import
+design/                    Originalbilder für Icon und Startbild (Higgsfield)
+.github/workflows/         Automatisches Veröffentlichen
+```

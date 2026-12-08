@@ -1,0 +1,77 @@
+import { h, knopf, toast } from '../ui.js';
+import { heute, kurzDatum, wocheTage } from '../datum.js';
+import { einkaufsliste, normName } from '../einkauf.js';
+import { wochenNav } from './woche.js';
+
+export default function einkauf(el, ctx) {
+  const { daten } = ctx;
+  const woche = ctx.zustand.woche;
+  const alleTage = wocheTage(woche);
+  // Bereits vergangene Abende brauchen nichts mehr (außer die ganze Woche ist vorbei).
+  const kommende = alleTage.filter((d) => d >= heute());
+  const tage = kommende.length ? kommende : alleTage;
+
+  const rezepte = tage
+    .map((d) => daten.wochenplan.find((p) => p.datum === d)?.rezept_id)
+    .filter(Boolean)
+    .map((id) => daten.rezepte.find((r) => r.id === id))
+    .filter(Boolean);
+
+  const { liste, vorhanden } = einkaufsliste(rezepte, daten.vorrat);
+  const abgehakt = new Set(daten.einkauf_abgehakt.filter((a) => a.woche === woche).map((a) => a.zutat));
+  const offen = liste.filter((e) => !abgehakt.has(e.key));
+  const erledigt = liste.filter((e) => abgehakt.has(e.key));
+
+  el.append(wochenNav(ctx));
+
+  if (!rezepte.length) {
+    el.append(h('div', { class: 'leer-zustand' },
+      h('p', {}, 'Für diese Woche ist noch nichts geplant. Die Liste entsteht aus dem Wochenplan.'),
+      knopf('Zum Wochenplan', () => ctx.navigiere('woche'), 'primaer'),
+    ));
+    return;
+  }
+
+  const umschalten = (e) => {
+    if (abgehakt.has(e.key)) ctx.entfernen('einkauf_abgehakt', { woche, zutat: e.key });
+    else ctx.aendern('einkauf_abgehakt', { woche, zutat: e.key });
+  };
+
+  const zeile = (e) => h('li', {},
+    h('label', { class: `einkauf-zeile${abgehakt.has(e.key) ? ' abgehakt' : ''}` },
+      h('input', { type: 'checkbox', checked: abgehakt.has(e.key), onchange: () => umschalten(e) }),
+      h('span', { class: 'einkauf-text' },
+        h('span', { class: 'einkauf-name' }, e.name, e.status === 'fast leer' ? h('span', { class: 'marke marke-fast' }, 'fast leer') : null),
+        h('span', { class: 'einkauf-detail' }, [e.menge, e.rezepte.join(', ')].filter(Boolean).join(' für ')),
+      ),
+    ));
+
+  if (tage.length < 7) el.append(h('p', { class: 'hinweis' }, `Für die Abende ab ${kurzDatum(tage[0])}.`));
+  el.append(h('p', { class: 'zaehler' }, offen.length
+    ? `Noch ${offen.length} von ${liste.length} Zutaten`
+    : 'Alles eingekauft.'));
+
+  if (offen.length) el.append(h('ul', { class: 'einkauf-liste' }, offen.map(zeile)));
+
+  if (erledigt.length) {
+    el.append(
+      h('h2', { class: 'zwischentitel' }, 'Im Wagen'),
+      h('ul', { class: 'einkauf-liste' }, erledigt.map(zeile)),
+      h('div', { class: 'knopf-stapel' },
+        knopf('Abgehakte im Vorrat auf „da“ setzen', () => {
+          const rows = erledigt.map((e) => {
+            const bestehend = daten.vorrat.find((v) => normName(v.zutat) === e.key);
+            return { zutat: bestehend?.zutat ?? e.name, status: 'da' };
+          });
+          ctx.aendern('vorrat', rows);
+          toast(`${rows.length} Zutaten im Vorrat auf „da“ gesetzt.`, 'ok');
+        }, 'zweit'),
+        knopf('Häkchen zurücksetzen', () => erledigt.forEach((e) => ctx.entfernen('einkauf_abgehakt', { woche, zutat: e.key })), 'leise'),
+      ),
+    );
+  }
+
+  if (vorhanden.length) {
+    el.append(h('p', { class: 'fussnote' }, `Nicht auf der Liste, weil im Vorrat „da“: ${vorhanden.map((e) => e.name).join(', ')}.`));
+  }
+}

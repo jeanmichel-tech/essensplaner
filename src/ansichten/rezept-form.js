@@ -1,0 +1,107 @@
+import { h, knopf, toast, GERAETE } from '../ui.js';
+import { normName, zeileZuZutat } from '../einkauf.js';
+
+export default function rezeptForm(el, ctx) {
+  const { daten } = ctx;
+  const vorher = ctx.zustand.param ? daten.rezepte.find((r) => r.id === ctx.zustand.param) : null;
+  const zutaten = (vorher?.zutaten ?? []).map((z) => ({ ...z }));
+  if (!zutaten.length) zutaten.push({ menge: '', name: '' }, { menge: '', name: '' }, { menge: '', name: '' });
+
+  const titel = h('input', { class: 'eingabe', required: true, value: vorher?.titel ?? '', placeholder: 'z. B. Ofengemüse mit Feta', autocapitalize: 'sentences' });
+  const dauer = h('input', { class: 'eingabe kurz', type: 'number', inputmode: 'numeric', min: 0, max: 1440, value: vorher?.dauer_min ?? '', placeholder: '30' });
+  const quelle = h('input', { class: 'eingabe', type: 'url', inputmode: 'url', value: vorher?.quelle ?? '', placeholder: 'https://… oder „Kochbuch S. 42“' });
+  const tags = h('input', { class: 'eingabe', value: (vorher?.tags ?? []).join(', '), placeholder: 'asiatisch, Pizza, Grill', autocapitalize: 'off' });
+  const schritte = h('textarea', { class: 'textfeld', rows: 6, value: (vorher?.schritte ?? []).join('\n'), placeholder: 'Ein Schritt pro Zeile' });
+
+  const geraeteGewaehlt = new Set(vorher?.geraete ?? []);
+  const geraete = h('div', { class: 'chips', role: 'group', 'aria-label': 'Geräte' }, GERAETE.map((g) => h('button', {
+    type: 'button',
+    class: 'chip',
+    'aria-pressed': String(geraeteGewaehlt.has(g)),
+    onclick: (e) => {
+      if (geraeteGewaehlt.has(g)) geraeteGewaehlt.delete(g); else geraeteGewaehlt.add(g);
+      e.currentTarget.setAttribute('aria-pressed', String(geraeteGewaehlt.has(g)));
+    },
+  }, g)));
+
+  const vorhandeneTags = [...new Set(daten.rezepte.flatMap((r) => r.tags ?? []))].sort((a, b) => a.localeCompare(b, 'de'));
+  const tagVorschlaege = vorhandeneTags.length ? h('div', { class: 'chips klein' }, vorhandeneTags.map((t) => h('button', {
+    type: 'button',
+    class: 'chip',
+    onclick: () => {
+      const liste = tags.value.split(',').map((x) => x.trim()).filter(Boolean);
+      if (!liste.some((x) => normName(x) === normName(t))) tags.value = [...liste, t].join(', ');
+    },
+  }, `+ ${t}`))) : null;
+
+  const zutatenListe = h('ul', { class: 'zutaten-form' });
+  function zeichneZutaten() {
+    zutatenListe.replaceChildren(...zutaten.map((z, i) => h('li', { class: 'zutat-zeile' },
+      h('input', { class: 'eingabe menge', value: z.menge, placeholder: 'Menge', 'aria-label': `Menge ${i + 1}`, oninput: (e) => { z.menge = e.target.value; } }),
+      h('input', { class: 'eingabe', value: z.name, placeholder: 'Zutat', 'aria-label': `Zutat ${i + 1}`, oninput: (e) => { z.name = e.target.value; } }),
+      h('button', { type: 'button', class: 'entfernen', 'aria-label': `Zutat ${i + 1} entfernen`, onclick: () => { zutaten.splice(i, 1); zeichneZutaten(); } }, '×'),
+    )));
+  }
+  zeichneZutaten();
+
+  const mehrere = h('textarea', { class: 'textfeld', rows: 5, placeholder: '200 g Mehl\n2 Zwiebeln\n1 Prise Salz' });
+
+  function speichern() {
+    const t = titel.value.trim();
+    if (!t) { toast('Bitte einen Titel eingeben.', 'fehler'); titel.focus(); return; }
+    if (daten.rezepte.some((r) => r.id !== vorher?.id && normName(r.titel) === normName(t))) {
+      toast(`Es gibt schon ein Rezept „${t}“. Bitte einen anderen Titel wählen.`, 'fehler');
+      titel.focus();
+      return;
+    }
+    const d = dauer.value.trim() ? Math.max(0, Math.min(1440, parseInt(dauer.value, 10))) : null;
+    const row = {
+      id: vorher?.id ?? crypto.randomUUID(),
+      titel: t,
+      dauer_min: Number.isNaN(d) ? null : d,
+      geraete: GERAETE.filter((g) => geraeteGewaehlt.has(g)),
+      tags: [...new Map(tags.value.split(',').map((x) => x.trim()).filter(Boolean).map((x) => [normName(x), x])).values()],
+      quelle: quelle.value.trim() || null,
+      zutaten: zutaten.filter((z) => z.name.trim()).map((z) => ({ menge: z.menge.trim(), name: z.name.trim() })),
+      schritte: schritte.value.split('\n').map((s) => s.trim()).filter(Boolean),
+    };
+    ctx.aendern('rezepte', row);
+    toast(vorher ? 'Änderungen gespeichert.' : 'Rezept angelegt.', 'ok');
+    ctx.navigiere('rezept', row.id, { ersetzen: true });
+  }
+
+  el.append(
+    h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
+    h('form', { class: 'formular', onsubmit: (e) => { e.preventDefault(); speichern(); } },
+      h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
+      h('label', { class: 'feld' }, h('span', {}, 'Dauer in Minuten'), dauer),
+      h('div', { class: 'feld' }, h('span', {}, 'Geräte'), geraete),
+      h('label', { class: 'feld' }, h('span', {}, 'Tags, mit Komma getrennt'), tags), tagVorschlaege,
+      h('div', { class: 'feld' },
+        h('span', {}, 'Zutaten'),
+        zutatenListe,
+        knopf('Weitere Zutat', () => { zutaten.push({ menge: '', name: '' }); zeichneZutaten(); zutatenListe.lastChild?.querySelector('.menge')?.focus(); }, 'zweit'),
+        h('details', { class: 'erklaerung' },
+          h('summary', {}, 'Mehrere Zutaten auf einmal einfügen'),
+          h('p', {}, 'Eine Zutat pro Zeile. Menge und Einheit werden erkannt.'),
+          mehrere,
+          knopf('Zeilen übernehmen', () => {
+            const neu = mehrere.value.split('\n').map(zeileZuZutat).filter(Boolean);
+            if (!neu.length) return toast('Keine Zeilen gefunden.');
+            for (let i = zutaten.length - 1; i >= 0; i--) if (!zutaten[i].name.trim() && !zutaten[i].menge.trim()) zutaten.splice(i, 1);
+            zutaten.push(...neu);
+            mehrere.value = '';
+            zeichneZutaten();
+            toast(`${neu.length} Zutaten übernommen.`, 'ok');
+          }, 'zweit'),
+        ),
+      ),
+      h('label', { class: 'feld' }, h('span', {}, 'Zubereitung'), schritte),
+      h('label', { class: 'feld' }, h('span', {}, 'Quelle oder Link'), quelle),
+      h('div', { class: 'knopf-stapel' },
+        h('button', { type: 'submit', class: 'knopf knopf-primaer' }, vorher ? 'Änderungen speichern' : 'Rezept anlegen'),
+        knopf('Abbrechen', () => history.back(), 'leise'),
+      ),
+    ),
+  );
+}

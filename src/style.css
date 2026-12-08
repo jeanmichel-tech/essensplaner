@@ -1,0 +1,624 @@
+/* Abendessen – Gestaltung „Emaille“
+   Weißes Emaille mit kobaltblauem Rand, Eigelb für „heute“.
+   Abends (Dark Mode) wird daraus Nachtblau. */
+
+:root {
+  --emaille: #eef1f8;
+  --teller: #ffffff;
+  --kobalt: #1c3aa9;
+  --kobalt-tief: #142c80;
+  --kobalt-hauch: #e3e9fb;
+  --tinte: #121a33;
+  --leise: #56607d;
+  --linie: #cfd7ec;
+  --dotter: #f6b400;
+  --dotter-text: #3a2a00;
+  --tomate: #c8321d;
+  --salbei: #2b7a4b;
+  --sprenkel: rgba(20, 44, 128, 0.07);
+
+  --schrift: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rand: 3px;
+  --rund-teller: 26px;
+  --rund-knopf: 999px;
+  --leiste-hoehe: 72px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --emaille: #0c1540;
+    --teller: #16225a;
+    --kobalt: #8aa4ff;
+    --kobalt-tief: #0a1236;
+    --kobalt-hauch: #1f2d6e;
+    --tinte: #eef1fb;
+    --leise: #a9b3d8;
+    --linie: #2c3a7a;
+    --dotter: #ffc62a;
+    --dotter-text: #2a1d00;
+    --tomate: #ff7a63;
+    --salbei: #5fd08f;
+    --sprenkel: rgba(255, 255, 255, 0.05);
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--schrift);
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--tinte);
+  background-color: var(--emaille);
+  /* Emaille-Sprenkel */
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--sprenkel) 0 1.4px, transparent 1.6px),
+    radial-gradient(circle at 70% 80%, var(--sprenkel) 0 1px, transparent 1.2px),
+    radial-gradient(circle at 85% 15%, var(--sprenkel) 0 1.8px, transparent 2px);
+  background-size: 97px 89px, 61px 73px, 131px 117px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--dotter); outline-offset: 2px; }
+
+h1, h2 { line-height: 1.15; margin: 0; }
+h1 { font-size: 30px; font-weight: 750; font-stretch: 82%; letter-spacing: -0.01em; margin-bottom: 12px; }
+h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ── Kopf ───────────────────────────────────────────────── */
+
+.kopf {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 6px) 12px 8px;
+  background: var(--kobalt-tief);
+  color: #fff;
+}
+.kopf-titel {
+  text-align: center;
+  font-size: 21px;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+.kopf-knopf {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+}
+.kopf-knopf:active { background: rgba(255, 255, 255, 0.14); }
+.kopf-marke {
+  justify-self: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 3.5px #3d63e0;
+  position: relative;
+}
+.kopf-marke::after { /* Mond auf dem Teller */
+  content: '';
+  position: absolute;
+  inset: 8px 9px 8px 10px;
+  border-radius: 50%;
+  box-shadow: -3px 0 0 0 var(--dotter);
+}
+
+.demo-hinweis {
+  margin: 0;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 15px;
+  background: var(--dotter);
+  color: var(--dotter-text);
+}
+
+/* ── Inhalt ─────────────────────────────────────────────── */
+
+.inhalt {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 18px 16px calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + 28px);
+}
+
+.hinweis { color: var(--leise); margin: 0 0 14px; }
+.fussnote { color: var(--leise); font-size: 15px; margin-top: 24px; }
+.zaehler { font-weight: 650; margin: 4px 0 12px; }
+.zwischentitel { margin-top: 28px; color: var(--leise); }
+
+.abschnitt { margin-top: 28px; }
+
+.leer-zustand {
+  list-style: none;
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--leise);
+  border: var(--rand) dashed var(--linie);
+  border-radius: var(--rund-teller);
+}
+.leer-zustand p { margin: 0 0 16px; }
+
+/* ── Knöpfe ─────────────────────────────────────────────── */
+
+.knopf {
+  min-height: 52px;
+  padding: 10px 22px;
+  border-radius: var(--rund-knopf);
+  border: 2px solid transparent;
+  font-size: 17px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+  text-align: center;
+}
+.knopf:active { transform: scale(0.97); }
+.knopf-primaer { background: var(--kobalt); color: var(--teller); }
+.knopf-zweit { background: var(--teller); border-color: var(--kobalt); color: var(--kobalt); }
+.knopf-leise { background: transparent; color: var(--kobalt); text-decoration: underline; text-underline-offset: 4px; }
+.knopf-gefahr { background: transparent; border-color: var(--tomate); color: var(--tomate); }
+.knopf-erledigt { background: var(--salbei); color: var(--teller); }
+.knopf.breit { width: 100%; }
+
+@media (prefers-color-scheme: dark) {
+  .knopf-primaer { color: #0a1236; }
+  .knopf-erledigt { color: #07210f; }
+}
+
+.knopf-stapel { display: grid; gap: 10px; margin-top: 18px; }
+
+.link {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--kobalt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 15px;
+}
+
+/* ── Wochenkopf ─────────────────────────────────────────── */
+
+.wochen-nav {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.wochen-titel { display: grid; justify-items: center; text-align: center; }
+.wochen-titel strong { font-size: 22px; font-weight: 750; font-stretch: 85%; }
+.wochen-titel span { color: var(--leise); font-size: 15px; }
+.pfeil {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--kobalt);
+  background: var(--teller);
+  color: var(--kobalt);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+/* ── Abende: das Herzstück ─────────────────────────────── */
+
+.abende { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+
+.abend {
+  background: var(--teller);
+  border: var(--rand) solid var(--kobalt);
+  border-radius: var(--rund-teller);
+  padding: 14px 16px 16px;
+}
+.abend-frei { background: transparent; border-style: dashed; border-color: var(--linie); }
+.abend-vorbei { opacity: 0.72; }
+
+.abend-tag { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.wochentag {
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  color: var(--kobalt);
+}
+.abend-frei .wochentag { color: var(--leise); }
+.abend-heute .wochentag {
+  background: var(--dotter);
+  color: var(--dotter-text);
+  padding: 4px 12px 6px;
+  border-radius: 14px;
+  margin-left: -6px;
+}
+.datum { color: var(--leise); font-size: 15px; font-weight: 550; }
+
+.abend-rezept {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.abend-titel { font-size: 22px; font-weight: 680; line-height: 1.2; }
+.abend-info { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--leise); font-size: 15px; }
+.abend-leer { margin: 8px 0 0; font-size: 20px; color: var(--leise); font-weight: 550; }
+
+.abend-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.abend-knoepfe > .knopf:only-of-type { grid-column: 1 / -1; }
+.abend-frei .abend-knoepfe { grid-template-columns: 1fr; }
+.abend-knoepfe .knopf { padding: 10px 8px; white-space: nowrap; }
+
+.auswahl { grid-column: 1 / -1; position: relative; }
+.auswahl select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 40px 10px 16px;
+  border-radius: var(--rund-knopf);
+  border: 2px solid var(--linie);
+  background: transparent;
+  font-size: 16px;
+  color: var(--leise);
+  appearance: none;
+}
+.auswahl::after {
+  content: '';
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--leise);
+  border-bottom: 2px solid var(--leise);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.sterne { color: var(--dotter); letter-spacing: 1px; }
+@media (prefers-color-scheme: light) { .sterne { color: #c98f00; } }
+
+/* ── Claude ─────────────────────────────────────────────── */
+
+.claude-block {
+  margin-top: 32px;
+  padding: 20px 18px;
+  border-radius: var(--rund-teller);
+  background: var(--kobalt-tief);
+  color: #fff;
+}
+.claude-block p { margin: 0; color: #c9d3f5; }
+.claude-block .knopf-primaer { background: #fff; color: var(--kobalt-tief); }
+.claude-block .knopf-zweit { background: transparent; border-color: #fff; color: #fff; }
+
+.erklaerung { margin-top: 22px; }
+.erklaerung summary { cursor: pointer; color: var(--kobalt); font-weight: 600; padding: 8px 0; }
+.erklaerung pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--kobalt-hauch);
+  font-size: 14px;
+}
+
+.fehler-box {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: var(--rand) solid var(--tomate);
+  border-radius: 18px;
+  background: var(--teller);
+}
+.fehler-box strong { color: var(--tomate); }
+.fehler-box ul { margin: 8px 0 0; padding-left: 20px; }
+.fehler-box li + li { margin-top: 6px; }
+
+/* ── Formulare ──────────────────────────────────────────── */
+
+.eingabe, .textfeld {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  border: 2px solid var(--linie);
+  border-radius: 16px;
+  background: var(--teller);
+  font-size: 17px;
+}
+.eingabe:focus, .textfeld:focus { border-color: var(--kobalt); outline: none; }
+.textfeld { line-height: 1.5; resize: vertical; }
+.textfeld.gross { font-size: 15px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+select.eingabe { appearance: none; }
+.eingabe.kurz { max-width: 11em; }
+
+.formular { display: grid; gap: 22px; }
+.feld { display: grid; gap: 8px; }
+.feld > span:first-child { font-weight: 650; }
+
+.zeile { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.zeile > .eingabe { flex: 1 1 10em; }
+
+.suche-leiste { margin: 14px 0; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--rund-knopf);
+  border: 2px solid var(--linie);
+  background: var(--teller);
+  font-size: 16px;
+  font-weight: 550;
+}
+.chip[aria-pressed='true'] { background: var(--kobalt); border-color: var(--kobalt); color: var(--teller); }
+.chips.klein .chip { min-height: 38px; padding: 4px 12px; font-size: 15px; color: var(--leise); }
+
+.zutaten-form { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.zutat-zeile { display: grid; grid-template-columns: 6.5em 1fr 44px; gap: 8px; align-items: center; }
+
+.entfernen {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--leise);
+  font-size: 26px;
+  line-height: 1;
+}
+.entfernen:active { background: var(--kobalt-hauch); }
+
+/* ── Einkauf ────────────────────────────────────────────── */
+
+.einkauf-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.einkauf-zeile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 16px;
+  background: var(--teller);
+  border: 2px solid var(--linie);
+  border-radius: 18px;
+  cursor: pointer;
+}
+.einkauf-zeile input {
+  appearance: none;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border: var(--rand) solid var(--kobalt);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.einkauf-zeile input:checked { background: var(--kobalt); }
+.einkauf-zeile input:checked::after {
+  content: '';
+  width: 7px;
+  height: 13px;
+  margin-top: -3px;
+  border-right: 3px solid var(--teller);
+  border-bottom: 3px solid var(--teller);
+  transform: rotate(45deg);
+}
+.einkauf-text { display: grid; gap: 2px; }
+.einkauf-name { font-size: 18px; font-weight: 620; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.einkauf-detail { color: var(--leise); font-size: 15px; }
+.abgehakt { background: transparent; }
+.abgehakt .einkauf-name { text-decoration: line-through; color: var(--leise); font-weight: 500; }
+
+/* ── Marken ─────────────────────────────────────────────── */
+
+.marken { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.marke {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: var(--rund-knopf);
+  background: var(--kobalt-hauch);
+  color: var(--kobalt);
+  font-size: 15px;
+  font-weight: 600;
+}
+.marke-tag { background: transparent; box-shadow: inset 0 0 0 2px var(--linie); color: var(--tinte); }
+.marke-fisch { background: transparent; box-shadow: inset 0 0 0 2px var(--tomate); color: var(--tomate); }
+.marke-fast { background: var(--dotter); color: var(--dotter-text); font-size: 13px; padding: 1px 9px; }
+
+/* ── Vorrat ─────────────────────────────────────────────── */
+
+.vorrat-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vorrat-zeile {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--teller);
+  border: 2px solid var(--linie);
+  border-radius: 18px;
+}
+.vorrat-name { font-size: 18px; font-weight: 620; }
+.segment { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.segment-knopf {
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px solid var(--linie);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--leise);
+}
+.segment-knopf.st-da[aria-pressed='true'] { background: var(--salbei); border-color: var(--salbei); color: var(--teller); }
+.segment-knopf.st-fast-leer[aria-pressed='true'] { background: var(--dotter); border-color: var(--dotter); color: var(--dotter-text); }
+.segment-knopf.st-leer[aria-pressed='true'] { background: var(--tomate); border-color: var(--tomate); color: var(--teller); }
+.vorrat-neu { list-style: none; display: grid; }
+
+@media (min-width: 520px) {
+  .vorrat-zeile { grid-template-columns: 1fr 19em; align-items: center; }
+}
+
+/* ── Rezepte ────────────────────────────────────────────── */
+
+.rezept-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rezept-eintrag {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  text-align: left;
+  background: var(--teller);
+  border: 2px solid var(--linie);
+  border-radius: 20px;
+  cursor: pointer;
+}
+.rezept-eintrag:active { border-color: var(--kobalt); }
+.rezept-eintrag-titel { font-size: 20px; font-weight: 680; line-height: 1.2; }
+.rezept-eintrag-info { color: var(--leise); font-size: 15px; }
+.rezept-eintrag-fuss { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rezept-eintrag-fuss:empty { display: none; }
+
+.rezept-titel { font-size: 34px; font-stretch: 78%; font-weight: 800; }
+.quelle { color: var(--leise); margin: 0; }
+.quelle a { color: var(--kobalt); font-weight: 600; }
+
+.zutaten { list-style: none; margin: 0; padding: 0; }
+.zutaten li { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linie); }
+.zutaten .menge { color: var(--leise); text-align: right; font-variant-numeric: tabular-nums; }
+
+.schritte { margin: 0; padding-left: 1.6em; display: grid; gap: 12px; max-width: 34em; }
+.schritte li::marker { color: var(--kobalt); font-weight: 750; }
+
+.bewertungen { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.bewertung { padding: 12px 16px; border-radius: 18px; background: var(--kobalt-hauch); }
+.bewertung-kopf { display: flex; justify-content: space-between; gap: 10px; }
+.bewertung p { margin: 6px 0 0; }
+
+.meine-bewertung { display: grid; gap: 12px; padding: 16px; border: var(--rand) solid var(--kobalt); border-radius: var(--rund-teller); background: var(--teller); }
+.meine-kopf { margin: 0; font-weight: 650; }
+.sterne-wahl { display: flex; gap: 4px; }
+.stern {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  background: none;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--linie);
+  padding: 0;
+}
+.stern.an { color: var(--dotter); }
+
+/* ── Log ────────────────────────────────────────────────── */
+
+.eintragen { margin-top: 0; }
+.log-liste { list-style: none; margin: 28px 0 0; padding: 0; }
+.log-zeile {
+  display: grid;
+  grid-template-columns: 3.6em 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linie);
+}
+.log-datum { display: grid; line-height: 1.1; color: var(--leise); font-size: 14px; }
+.log-datum strong { color: var(--tinte); font-size: 16px; }
+.log-titel { border: 0; background: none; padding: 8px 0; text-align: left; font-size: 18px; font-weight: 600; cursor: pointer; }
+
+/* ── Untere Leiste ─────────────────────────────────────── */
+
+.leiste {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px);
+  background: var(--teller);
+  border-top: var(--rand) solid var(--kobalt);
+}
+.leiste-knopf {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--leise);
+}
+.leiste-knopf .icon { width: 44px; height: 30px; padding: 3px 9px; border-radius: var(--rund-knopf); }
+.leiste-knopf[aria-current='page'] { color: var(--kobalt); }
+.leiste-knopf[aria-current='page'] .icon { background: var(--kobalt); color: var(--teller); }
+
+/* ── Startbild ─────────────────────────────────────────── */
+
+.start {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 24px;
+  text-align: center;
+}
+.start-bild { width: 180px; height: 180px; border-radius: 40px; }
+.start h1 { font-size: 40px; font-stretch: 75%; font-weight: 800; color: var(--kobalt); margin: 12px 0 0; }
+.start p { color: var(--leise); max-width: 26em; margin: 0 0 12px; }
+.start-form { display: grid; gap: 12px; width: min(100%, 420px); }
+.laden { text-align: center; padding: 40vh 0; color: #56607d; font-family: system-ui, sans-serif; }
+
+/* ── Hinweis-Toast ─────────────────────────────────────── */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  transform: translateX(-50%);
+  width: min(92vw, 520px);
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--tinte);
+  color: var(--emaille);
+  font-weight: 550;
+  box-shadow: 0 8px 24px rgba(10, 18, 54, 0.28);
+  animation: hoch 0.22s ease-out;
+}
+.toast-ok { background: var(--salbei); color: #fff; }
+.toast-fehler { background: var(--tomate); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  .toast-ok { color: #07210f; }
+  .toast-fehler { color: #2a0600; }
+}
+
+@keyframes hoch { from { transform: translate(-50%, 12px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
