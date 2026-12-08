@@ -4,6 +4,7 @@ import './style.css';
 import * as db from './db.js';
 import { h, icon, knopf, toast } from './ui.js';
 import { heute, wochenStart } from './datum.js';
+import { vielleichtUebrig } from './vorrat.js';
 import woche from './ansichten/woche.js';
 import einkauf from './ansichten/einkauf.js';
 import vorrat from './ansichten/vorrat.js';
@@ -94,7 +95,13 @@ function leiste(aktiv) {
       class: 'leiste-knopf',
       'aria-current': aktiv === id ? 'page' : null,
       onclick: () => (aktiv === id && zustand.ansicht === id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : navigiere(id)),
-    }, icon(id, 26), h('span', {}, text))));
+    }, icon(id, 26), h('span', {}, text), id === 'vorrat' ? vorratZeichen() : null)));
+}
+
+/** Punkt am Vorrat-Tab, wenn die App nach Resten fragt. */
+function vorratZeichen() {
+  const n = vielleichtUebrig({ ...db.daten, einkaufAbgehakt: db.daten.einkauf_abgehakt, heute: heute() }).length;
+  return n ? h('span', { class: 'leiste-zeichen', 'aria-label': `${n} Fragen` }, String(n)) : null;
 }
 
 function render() {

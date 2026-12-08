@@ -1,9 +1,10 @@
-import { h, knopf, toast } from '../ui.js';
+import { h, knopf } from '../ui.js';
 import { heute, kurzDatum, wocheTage } from '../datum.js';
-import { einkaufsliste, normName } from '../einkauf.js';
+import { einkaufsliste } from '../einkauf.js';
 import { wochenNav } from './woche.js';
 import { HAUSHALT_PERSONEN, personenFuer } from '../kueche.js';
 import { nachAbteilung, nichtKaufen } from '../ordnung.js';
+import { wirksamerVorrat } from '../vorrat.js';
 
 export default function einkauf(el, ctx) {
   const { daten } = ctx;
@@ -23,7 +24,7 @@ export default function einkauf(el, ctx) {
     })
     .filter(Boolean);
 
-  const ergebnis = einkaufsliste(rezepte, daten.vorrat);
+  const ergebnis = einkaufsliste(rezepte, wirksamerVorrat({ vorrat: daten.vorrat, rezepte: daten.rezepte, heute: heute() }));
   const liste = ergebnis.liste.filter((e) => !nichtKaufen(e.name)); // Wasser kommt aus der Leitung
   const { vorhanden } = ergebnis;
   const abgehakt = new Set(daten.einkauf_abgehakt.filter((a) => a.woche === woche).map((a) => a.zutat));
@@ -88,20 +89,15 @@ export default function einkauf(el, ctx) {
         h('ul', { class: 'einkauf-liste' }, erledigt.map(zeile)),
       ),
       h('div', { class: 'knopf-stapel' },
-        knopf('Abgehakte im Vorrat auf „da“ setzen', () => {
-          const rows = erledigt.map((e) => {
-            const bestehend = daten.vorrat.find((v) => normName(v.zutat) === e.key);
-            return { zutat: bestehend?.zutat ?? e.name, status: 'da' };
-          });
-          ctx.aendern('vorrat', rows);
-          toast(`${rows.length} Zutaten im Vorrat auf „da“ gesetzt.`, 'ok');
-        }, 'zweit'),
         knopf('Häkchen zurücksetzen', () => erledigt.forEach((e) => ctx.entfernen('einkauf_abgehakt', { woche, zutat: e.key })), 'leise'),
       ),
     );
   }
 
   if (vorhanden.length) {
-    el.append(h('p', { class: 'fussnote' }, `Nicht auf der Liste, weil im Vorrat „da“: ${vorhanden.map((e) => e.name).join(', ')}.`));
+    el.append(h('details', { class: 'filter-klappe fussnote' },
+      h('summary', {}, `${vorhanden.length} Zutaten habt ihr schon da`),
+      h('p', {}, `Grundvorrat und Reste: ${vorhanden.map((e) => e.name).join(', ')}. Ist etwas davon leer, tippe es im Vorrat an.`),
+    ));
   }
 }

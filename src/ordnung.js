@@ -116,6 +116,8 @@ export function abteilungVon(name, menge = '') {
   // „1 Dose Tomaten“: die Einheit verrät die Konserve
   if (/\b(dose|dosen|glas|gläser)\b/i.test(menge ?? '')) return 'Dosen & Gläser';
   // Saft von Zitrone oder Limette gehört zum Obst, nicht zu den Getränken
+  // Öle (Olivenöl, Sesamöl) gehören zu Öl & Soßen, nicht wegen „Oliven“ zu den Gläsern
+  if (/öl($|[ ,(])/.test(n) && !/getrocknete|in öl/.test(n)) return 'Gewürze, Öl & Soßen';
   if (/zitrone|limette|granatapfel/.test(n) && !/pfeffer|gras/.test(n)) return 'Obst & Gemüse';
   for (const a of PRUEF_REIHENFOLGE) if (a.woerter.some((w) => wortGrenze(n, w))) return a.name;
   return ABTEILUNG_SONST;

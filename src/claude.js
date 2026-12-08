@@ -3,6 +3,7 @@ import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './
 import { normName, zahlText, zeileZuZutat } from './einkauf.js';
 import { durchschnitt, istFisch } from './regeln.js';
 import { KUECHEN } from './ordnung.js';
+import { grundvorrat, reste } from './vorrat.js';
 import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
@@ -111,7 +112,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('- Die Woche soll aufeinander abgestimmt sein: abwechslungsreich, aber so, dass wir beim Einkaufen alles verbrauchen. Verderbliches (frische Kräuter, Sahne, Joghurt, Feta, Salat, offenes Gemüse, Hackfleisch) in mehreren Gerichten derselben Woche aufbrauchen und auf übliche Packungsgrößen achten.');
   z.push('- Gerichte mit schnell verderblichen Zutaten an den Anfang der Woche, Haltbares (Nudeln, Reis, Dosen, Tiefkühl) eher ans Ende.');
   z.push('- Kein Gericht, das wir in den letzten 7 Tagen gegessen haben.');
-  z.push('- Möglichst nutzen, was im Vorrat „da“ oder „fast leer“ ist.');
+  z.push('- Reste aus dem Vorrat zuerst verbrauchen. Den Grundvorrat (Zwiebeln, Knoblauch, Gewürze, Öl, Reis …) haben wir immer da.');
   z.push('- Ein Abend darf "frei" sein.');
   if (wunsch.trim()) z.push(`- Unsere Wünsche für diese Woche: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   z.push('');
@@ -151,10 +152,10 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('');
 
   z.push('Vorrat:');
-  for (const s of ['da', 'fast leer', 'leer']) {
-    const namen = vorrat.filter((v) => v.status === s).map((v) => v.zutat).sort((a, b) => a.localeCompare(b, 'de'));
-    z.push(`- ${s}: ${namen.length ? namen.join(', ') : '–'}`);
-  }
+  const rest = reste(vorrat, heute).map((r) => r.zutat);
+  const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+  z.push(`- Reste, bitte verbrauchen: ${rest.length ? rest.join(', ') : '–'}`);
+  z.push(`- Grundvorrat gerade leer: ${leer.length ? leer.join(', ') : '–'}`);
 
   const geplant = wochenTage
     .map((d) => [d, wochenplan.find((p) => p.datum === d && p.rezept_id)])

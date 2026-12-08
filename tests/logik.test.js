@@ -121,7 +121,7 @@ describe('Plan von Claude', () => {
       rezepte: [...rezepte, r('f', 'Lachs', { tags: ['Fisch'] })],
       bewertungen: [{ rezept_id: 'a', person: 'Anna', sterne: 4, notiz: 'lecker' }],
       gegessen: [{ rezept_id: 'b', datum: '2026-12-05' }],
-      vorrat: [{ zutat: 'Nudeln', status: 'da' }],
+      vorrat: [{ zutat: 'Sahne', status: 'da', seit: '2026-12-06' }],
       wochenplan: [],
       wochenTage,
       heute: '2026-12-08',
@@ -129,7 +129,7 @@ describe('Plan von Claude', () => {
     expect(text).toContain('Spaghetti Bolognese');
     expect(text).toContain('Anna: 4 „lecker“');
     expect(text).toContain('Sa 5.12.: Ofengemüse');
-    expect(text).toContain('- da: Nudeln');
+    expect(text).toContain('- Reste, bitte verbrauchen: Sahne');
     expect(text).not.toContain('Lachs');
   });
 });
@@ -342,5 +342,49 @@ describe('Ordnung', async () => {
     expect(abteilungVon('Eisbergsalat')).toBe('Obst & Gemüse');
     expect(abteilungVon('Eier')).toBe('Kühlregal');
     expect(nichtKaufen('Wasser')).toBe(true);
+  });
+});
+
+describe('Vorrat', async () => {
+  const { grundVonSelbst, wirksamerVorrat, reste, vielleichtUebrig } = await import('../src/vorrat.js');
+  const rezepte = [{ id: 'r1', titel: 'Test', zutaten: [{ name: 'Zwiebeln' }, { name: 'Sahne' }, { name: 'Baguette' }, { name: 'Salz' }] }];
+  it('erkennt Grundvorrat', () => {
+    expect(grundVonSelbst('Zwiebeln')).toBe(true);
+    expect(grundVonSelbst('Knoblauchzehe')).toBe(true);
+    expect(grundVonSelbst('Sesamöl')).toBe(false);
+    expect(grundVonSelbst('rote Currypaste')).toBe(false);
+    expect(grundVonSelbst('Kokosmilch')).toBe(false);
+    expect(grundVonSelbst('Baguette')).toBe(false);
+  });
+  it('Grundvorrat gilt als da, Reste verfallen', () => {
+    const vorrat = [
+      { zutat: 'Salz', status: 'leer' },
+      { zutat: 'Sahne', status: 'da', seit: '2026-12-05' },
+      { zutat: 'Baguette', status: 'da', seit: null },
+    ];
+    const w = wirksamerVorrat({ vorrat, rezepte, heute: '2026-12-08' });
+    expect(w.find((x) => x.zutat === 'Zwiebeln').status).toBe('da');
+    expect(w.find((x) => x.zutat === 'Salz').status).toBe('leer');
+    expect(w.some((x) => x.zutat === 'Sahne')).toBe(true);
+    expect(w.some((x) => x.zutat === 'Baguette')).toBe(false);
+    expect(reste(vorrat, '2026-12-20')).toEqual([]);
+  });
+  it('fragt nach Gekauftem von gekochten Abenden', () => {
+    const f = vielleichtUebrig({
+      vorrat: [], rezepte, heute: '2026-12-08',
+      wochenplan: [{ datum: '2026-12-07', rezept_id: 'r1' }],
+      einkaufAbgehakt: [{ woche: '2026-12-07', zutat: 'sahne' }, { woche: '2026-12-07', zutat: 'zwiebeln' }],
+    });
+    expect(f.map((x) => x.name)).toEqual(['Sahne']);
+  });
+});
+
+describe('Vorrat Ein- und Mehrzahl', async () => {
+  const { grundvorrat, wirksamerVorrat } = await import('../src/vorrat.js');
+  it('fasst Zwiebel und Zwiebeln zusammen', () => {
+    const rezepte = [{ zutaten: [{ name: 'Zwiebel' }, { name: 'Zwiebeln' }] }];
+    const vorrat = [{ zutat: 'Zwiebeln', status: 'leer' }];
+    expect(grundvorrat(vorrat, rezepte)).toEqual([{ zutat: 'Zwiebeln', status: 'leer' }]);
+    expect(wirksamerVorrat({ vorrat, rezepte, heute: '2026-12-08' }).find((x) => x.zutat === 'Zwiebel').status).toBe('leer');
   });
 });

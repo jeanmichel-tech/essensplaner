@@ -846,3 +846,57 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .claude-block.klappe > :last-child { margin-bottom: 20px; }
 .klappe-titel { font-family: var(--titel); font-weight: 600; font-size: 22px; }
 .ordner.im-wagen { margin-top: 24px; }
+
+/* ── Vorrat ─────────────────────────────────────────────── */
+
+.frage-karte {
+  margin: 0 0 8px;
+  padding: 20px 16px 16px;
+  border-radius: var(--rund-karte);
+  background: var(--mango);
+  color: #3d2600;
+  box-shadow: 0 5px 0 #c47f0d;
+}
+.frage-karte h2 { margin: 0 0 6px; color: #3d2600; }
+.frage-karte > p { margin: 0 0 14px; font-size: 16px; }
+.frage-liste, .reste-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.frage-zeile, .rest-zeile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 20px;
+  background: var(--muschel);
+}
+.rest-zeile { border: 2px solid var(--linie); box-shadow: var(--stand); }
+.frage-text { flex: 1; display: grid; min-width: 0; }
+.frage-text strong { font-size: 18px; color: var(--tinte); }
+.frage-text span { font-size: 14px; color: var(--leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frage-knoepfe { display: flex; gap: 6px; }
+.frage-knoepfe .segment-knopf { min-width: 64px; }
+.frage-knoepfe .segment-knopf.ja { background: var(--palme); border-color: var(--palme); color: #fff; }
+.rest-zeile .knopf { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+
+.chip.chip-leer, .chip.chip-vorrat[aria-pressed='true'] { background: var(--koralle); border-color: var(--koralle); color: #fff; }
+.chip.chip-vorrat[aria-pressed='true']::after { content: ' leer'; font-weight: 600; opacity: 0.9; }
+.chip.chip-raus { border-color: var(--koralle); color: var(--koralle); }
+.ordner-chips { padding: 0 14px 14px; margin: 0; }
+.ordner-zahl.warnung { background: var(--koralle-hauch); color: #b3321f; }
+.grund-anpassen { margin-top: 18px; }
+.grund-anpassen .eingabe { margin-bottom: 10px; }
+
+.leiste-knopf { position: relative; }
+.leiste-zeichen {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 10px);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--koralle);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+}

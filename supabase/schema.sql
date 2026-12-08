@@ -77,7 +77,9 @@ create index if not exists gegessen_datum on public.gegessen (datum desc);
 
 create table if not exists public.vorrat (
   zutat  text primary key,
-  status text not null check (status in ('da', 'fast leer', 'leer'))
+  status text not null check (status in ('da', 'fast leer', 'leer')),
+  basis  boolean,                    -- Grundvorrat: null = Wort-Regel, true/false = selbst festgelegt
+  seit   date default current_date   -- für Reste: verfallen nach 7 Tagen
 );
 
 create table if not exists public.wochenplan (
