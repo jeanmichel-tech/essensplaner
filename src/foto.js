@@ -83,3 +83,15 @@ export function fotoBereich(rezept, ctx) {
     knoepfe,
   );
 }
+
+/** Breites Bild für die Abendkarte im Wochenplan (oder null). Eigene Fotos laden groß nach. */
+export function abendBild(rezept) {
+  const quelle = bildQuelle(rezept);
+  if (!quelle) return null;
+  const bild = h('img', {
+    class: 'abend-bild', src: quelle, alt: '', decoding: 'async', referrerpolicy: 'no-referrer',
+    onerror: (e) => e.currentTarget.remove(),
+  });
+  if (istEigenesFoto(rezept)) ladeFoto(rezept.id).then((gross) => { if (gross) bild.src = gross; }).catch(() => {});
+  return bild;
+}

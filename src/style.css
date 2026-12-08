@@ -933,3 +933,12 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .koch-foto-frage { margin: 14px 0 6px; padding: 14px; border-radius: 20px; background: var(--lagune-hauch); }
 .koch-foto-frage p { margin: 0 0 10px; }
 .bild-zeile .rezept-vorschau { width: 64px; height: 64px; flex: none; }
+.abend-bild {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  background: var(--sand-tief);
+}

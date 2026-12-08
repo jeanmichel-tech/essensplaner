@@ -2,6 +2,7 @@ import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl } from '../ui.
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
 import { durchschnitt, istFisch, vorschlag } from '../regeln.js';
 import { exportText } from '../claude.js';
+import { abendBild } from '../foto.js';
 
 export function wochenNav(ctx) {
   const start = ctx.zustand.woche;
@@ -113,6 +114,7 @@ export default function woche(el, ctx) {
       h('div', { class: 'abend-inhalt' },
         rezept
           ? h('button', { type: 'button', class: 'abend-rezept', onclick: () => ctx.navigiere('rezept', rezept.id) },
+            vorbei ? null : abendBild(rezept), // vergangene Abende bleiben schlank
             h('span', { class: 'abend-titel' }, rezept.titel),
             h('span', { class: 'abend-info' },
               rezept.dauer_min ? h('span', {}, `${rezept.dauer_min} min`) : null,
