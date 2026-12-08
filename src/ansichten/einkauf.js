@@ -2,6 +2,7 @@ import { h, knopf, toast } from '../ui.js';
 import { heute, kurzDatum, wocheTage } from '../datum.js';
 import { einkaufsliste, normName } from '../einkauf.js';
 import { wochenNav } from './woche.js';
+import { HAUSHALT_PERSONEN, personenFuer } from '../kueche.js';
 
 export default function einkauf(el, ctx) {
   const { daten } = ctx;
@@ -11,10 +12,14 @@ export default function einkauf(el, ctx) {
   const kommende = alleTage.filter((d) => d >= heute());
   const tage = kommende.length ? kommende : alleTage;
 
+  // Jedes Rezept auf die Personen des Abends umrechnen (zusammen 2, allein 1).
   const rezepte = tage
-    .map((d) => daten.wochenplan.find((p) => p.datum === d)?.rezept_id)
-    .filter(Boolean)
-    .map((id) => daten.rezepte.find((r) => r.id === id))
+    .map((d) => daten.wochenplan.find((p) => p.datum === d))
+    .filter((p) => p?.rezept_id)
+    .map((p) => {
+      const r = daten.rezepte.find((x) => x.id === p.rezept_id);
+      return r && { ...r, faktor: personenFuer(p) / (r.portionen || HAUSHALT_PERSONEN) };
+    })
     .filter(Boolean);
 
   const { liste, vorhanden } = einkaufsliste(rezepte, daten.vorrat);
@@ -46,7 +51,7 @@ export default function einkauf(el, ctx) {
       ),
     ));
 
-  if (tage.length < 7) el.append(h('p', { class: 'hinweis' }, `Für die Abende ab ${kurzDatum(tage[0])}.`));
+  el.append(h('p', { class: 'hinweis' }, `${tage.length < 7 ? `Für die Abende ab ${kurzDatum(tage[0])}. ` : ''}Mengen für ${HAUSHALT_PERSONEN} Personen, an „Nur …“-Abenden für eine.`));
   el.append(h('p', { class: 'zaehler' }, offen.length
     ? `Noch ${offen.length} von ${liste.length} Zutaten`
     : 'Alles eingekauft.'));

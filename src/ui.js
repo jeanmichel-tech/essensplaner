@@ -34,6 +34,9 @@ const ICONS = {
   zurueck: 'M14.5 5.5 8 12l6.5 6.5',
   weiter: 'M9.5 5.5 16 12l-6.5 6.5',
   laden: 'M19 12a7 7 0 1 1-2.1-5 M19 4.5V9h-4.5',
+  kochen: 'M4 11h16v2.5a6.5 6.5 0 0 1-6.5 6.5h-3A6.5 6.5 0 0 1 4 13.5z M2.5 11h19 M9 7.5c0-1.5 1.5-1.5 1.5-3 M14 7.5c0-1.5 1.5-1.5 1.5-3',
+  timer: 'M12 8v4.5l3 2 M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M9.5 2.5h5',
+  personen: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20a6.5 6.5 0 0 1 13 0 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
 };
 
 export function icon(name, groesse = 24) {
@@ -58,6 +61,15 @@ export function toast(text, art = 'info') {
   toastZeit = setTimeout(() => el.remove(), art === 'fehler' ? 6000 : 3200);
 }
 
+/** Stepper „− 2 Personen +“ */
+export function personenWahl(anzahl, aendern) {
+  return h('div', { class: 'stepper', role: 'group', 'aria-label': 'Anzahl Personen' },
+    h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Eine Person weniger', disabled: anzahl <= 1, onclick: () => aendern(anzahl - 1) }, '−'),
+    h('span', { class: 'stepper-wert', 'aria-live': 'polite' }, icon('personen', 22), `${anzahl} ${anzahl === 1 ? 'Person' : 'Personen'}`),
+    h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Eine Person mehr', disabled: anzahl >= 24, onclick: () => aendern(anzahl + 1) }, '+'),
+  );
+}
+
 /** Sterne als Text, z. B. ★★★★☆ */
 export function sterne(n) {
   if (n == null) return null;
@@ -75,10 +87,55 @@ export function sichererLink(url) {
   }
 }
 
-export const GERAETE = ['Herd', 'Pfanne', 'Topf', 'Ofen', 'Thermomix', 'Grill'];
+export { GERAETE } from './kueche.js';
 
+// Wer dieses Handy benutzt. Bleibt auf dem Gerät, jedes Handy hat seine eigene Person.
 export const ich = () => localStorage.getItem('abendessen_ich') || '';
 export const setzeIch = (name) => localStorage.setItem('abendessen_ich', name.trim());
+/** Isst die Person auf diesem Handy Fisch und Meeresfrüchte? Ohne Angabe: nein. */
+export const ichFisch = () => localStorage.getItem('abendessen_fisch') === 'ja';
+export const setzeIchFisch = (ja) => localStorage.setItem('abendessen_fisch', ja ? 'ja' : 'nein');
+
+/**
+ * Auswahl „Wer bist du?“ mit Namen und Fisch-Vorliebe.
+ * @param bekannte Namen, die schon vorkommen (z. B. aus Bewertungen)
+ * @param fertig wird nach dem Speichern aufgerufen
+ */
+export function personWahl(bekannte, fertig) {
+  let name = ich();
+  let fisch = ichFisch();
+  const feld = h('input', {
+    class: 'eingabe', value: name, placeholder: 'Dein Vorname', autocomplete: 'given-name', 'aria-label': 'Dein Vorname',
+    oninput: (e) => { name = e.target.value; markiere(); },
+  });
+  const namen = [...new Set(bekannte.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  const namenKnoepfe = namen.map((n) => h('button', {
+    type: 'button', class: 'chip', onclick: () => { name = n; feld.value = n; markiere(); },
+  }, n));
+  const fischKnoepfe = [
+    [true, 'Ich esse Fisch und Meeresfrüchte'],
+    [false, 'Nichts aus dem Meer für mich'],
+  ].map(([wert, text]) => h('button', {
+    type: 'button', class: 'segment-knopf wahl', onclick: () => { fisch = wert; markiere(); },
+  }, text));
+  function markiere() {
+    namenKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(namen[i] === name.trim())));
+    fischKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String((i === 0) === fisch)));
+  }
+  markiere();
+  return h('div', { class: 'person-wahl' },
+    namen.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Bekannte Namen' }, namenKnoepfe) : null,
+    feld,
+    h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Fisch und Meeresfrüchte' }, fischKnoepfe),
+    knopf('Speichern', () => {
+      if (!name.trim()) return toast('Bitte einen Namen eingeben.');
+      setzeIch(name);
+      setzeIchFisch(fisch);
+      toast(`Hallo ${name.trim()}! Gespeichert für dieses Handy.`, 'ok');
+      fertig?.();
+    }, 'primaer'),
+  );
+}
 
 /** Abschnitt mit Überschrift */
 export function abschnitt(titel, ...inhalt) {

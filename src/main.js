@@ -1,4 +1,5 @@
-import '@fontsource-variable/bricolage-grotesque/standard.css';
+import '@fontsource-variable/fredoka/wght.css';
+import '@fontsource-variable/nunito/wght.css';
 import './style.css';
 import * as db from './db.js';
 import { h, icon, knopf, toast } from './ui.js';
@@ -11,6 +12,7 @@ import rezeptForm from './ansichten/rezept-form.js';
 import log from './ansichten/log.js';
 import claude from './ansichten/claude.js';
 import einstellungen from './ansichten/einstellungen.js';
+import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
 const TABS = [
   ['woche', 'Woche'],
@@ -28,6 +30,7 @@ const ANSICHTEN = {
   log: { render: log, titel: 'Gegessen' },
   rezept: { render: rezeptDetail, tab: 'rezepte', zurueck: true },
   'rezept-form': { render: rezeptForm, tab: 'rezepte', zurueck: true, formular: true },
+  kochen: { render: kochModus, tab: 'rezepte', zurueck: true, titel: 'Kochmodus', formular: true, ohneLeiste: true },
   claude: { render: claude, tab: 'woche', zurueck: true, formular: true },
   einstellungen: { render: einstellungen, zurueck: true },
 };
@@ -96,7 +99,11 @@ function leiste(aktiv) {
 
 function render() {
   const def = ANSICHTEN[zustand.ansicht] ?? ANSICHTEN.woche;
+  if (zustand.ansicht !== 'kochen') kochenVerlassen();
   const inhalt = h('main', { class: `inhalt ansicht-${zustand.ansicht}`, id: 'inhalt' });
+  // Leere Teile (null/false) überspringen, statt „null“ anzuzeigen
+  const anhaengen = inhalt.append.bind(inhalt);
+  inhalt.append = (...kinder) => anhaengen(...kinder.flat(Infinity).filter((k) => k != null && k !== false));
   const ctx = {
     daten: db.daten,
     zustand,
@@ -115,8 +122,9 @@ function render() {
     kopf(def),
     db.demoModus ? h('p', { class: 'demo-hinweis' }, 'Demo: Daten bleiben nur auf diesem Gerät.') : null,
     inhalt,
-    leiste(def.tab ?? zustand.ansicht),
+    def.ohneLeiste ? null : leiste(def.tab ?? zustand.ansicht),
   );
+  document.body.classList.toggle('ohne-leiste', !!def.ohneLeiste);
 }
 
 // ── Abgleich mit dem anderen Handy ─────────────────────────

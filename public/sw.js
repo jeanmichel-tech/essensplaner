@@ -1,6 +1,6 @@
 // Kleiner Service Worker: hält die App-Dateien vor, damit sie schnell startet.
 // Daten (Supabase) laufen immer über das Netz und werden hier nicht abgefangen.
-const CACHE = 'essensplaner-v1';
+const CACHE = 'essensplaner-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 

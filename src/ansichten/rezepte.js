@@ -1,5 +1,7 @@
-import { h, icon, knopf, sterne, sichererLink, ich, setzeIch, toast } from '../ui.js';
-import { normName } from '../einkauf.js';
+import { h, icon, knopf, sterne, sichererLink, ich, personWahl, personenWahl, toast } from '../ui.js';
+import { normName, skaliereMenge } from '../einkauf.js';
+import { schrittKopf, schrittTeile } from '../kochen.js';
+import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { durchschnitt, istFisch } from '../regeln.js';
 import { heute, kurzDatum, tageZwischen } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
@@ -34,7 +36,7 @@ export function rezeptListe(el, ctx) {
           h('span', { class: 'rezept-eintrag-info' }, info),
           h('span', { class: 'rezept-eintrag-fuss' },
             schnitt != null ? h('span', { class: 'sterne' }, sterne(schnitt)) : null,
-            istFisch(r) ? h('span', { class: 'marke marke-fisch' }, 'Fisch, wird nicht vorgeschlagen') : null,
+            istFisch(r) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
           ),
         ));
     }));
@@ -79,16 +81,12 @@ function bewertungsBereich(rezept, ctx) {
   ));
 
   if (!name) {
-    const feld = h('input', { class: 'eingabe', placeholder: 'Dein Vorname', autocomplete: 'given-name', 'aria-label': 'Dein Vorname' });
+    const bekannt = alle.map((b) => b.person);
     return h('section', { class: 'abschnitt' },
       h('h2', {}, 'Bewertungen'),
       andere.length ? h('ul', { class: 'bewertungen' }, andere) : null,
       h('p', { class: 'hinweis' }, 'Wer bist du? Einmal pro Handy, damit eure Bewertungen getrennt bleiben.'),
-      h('div', { class: 'zeile' }, feld, knopf('Speichern', () => {
-        if (!feld.value.trim()) return toast('Bitte einen Namen eingeben.');
-        setzeIch(feld.value);
-        ctx.render();
-      }, 'primaer')),
+      personWahl(bekannt, () => ctx.render()),
     );
   }
 
@@ -123,6 +121,22 @@ function bewertungsBereich(rezept, ctx) {
   );
 }
 
+/** Personenzahl, für die gerade gekocht wird (pro Rezept gemerkt, bis die App neu lädt). */
+export function gewaehltePersonen(ctx, rezept) {
+  ctx.zustand.ui.personen ??= {};
+  return ctx.zustand.ui.personen[rezept.id] ?? HAUSHALT_PERSONEN;
+}
+export const grundPortionen = (rezept) => rezept.portionen || HAUSHALT_PERSONEN;
+
+/** Schritt als Text mit hervorgehobenen Mengen */
+export function schrittInhalt(schritt, rezept, faktor, { mitTitel = true } = {}) {
+  const kopf = schrittKopf(schritt);
+  const { teile } = schrittTeile(kopf.text, rezept.zutaten ?? [], faktor);
+  return [mitTitel && kopf.titel ? [h('strong', { class: 'schritt-titel' }, kopf.titel), ' '] : null, teile.map((t) => (t.art === 'menge'
+    ? h('strong', { class: 'menge-text' }, t.text)
+    : t.art === 'hinweis' ? h('span', { class: 'menge-hinweis' }, t.text) : t.text))];
+}
+
 export function rezeptDetail(el, ctx) {
   const rezept = ctx.daten.rezepte.find((r) => r.id === ctx.zustand.param);
   if (!rezept) {
@@ -130,6 +144,9 @@ export function rezeptDetail(el, ctx) {
     return;
   }
   const link = rezept.quelle ? sichererLink(rezept.quelle) : null;
+  const personen = gewaehltePersonen(ctx, rezept);
+  const faktor = personen / grundPortionen(rezept);
+  const setzePersonen = (n) => { ctx.zustand.ui.personen[rezept.id] = n; ctx.render(); };
   const gegessenHeute = ctx.daten.gegessen.some((g) => g.rezept_id === rezept.id && g.datum === heute());
 
   el.append(
@@ -138,19 +155,23 @@ export function rezeptDetail(el, ctx) {
       rezept.dauer_min ? h('span', { class: 'marke' }, `${rezept.dauer_min} min`) : null,
       (rezept.geraete ?? []).map((g) => h('span', { class: 'marke marke-geraet' }, g)),
       (rezept.tags ?? []).map((t) => h('span', { class: 'marke marke-tag' }, t)),
-      istFisch(rezept) ? h('span', { class: 'marke marke-fisch' }, 'Fisch') : null,
+      istFisch(rezept) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
     ),
+    (rezept.schritte ?? []).length
+      ? knopf([icon('kochen', 24), 'Kochen starten'], () => ctx.navigiere('kochen', rezept.id), 'primaer', { class: 'knopf knopf-primaer breit knopf-gross' })
+      : null,
     rezept.quelle ? h('p', { class: 'quelle' }, 'Quelle: ', link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, new URL(link).hostname.replace(/^www\./, '')) : rezept.quelle) : null,
 
     h('section', { class: 'abschnitt' },
-      h('h2', {}, 'Zutaten'),
+      h('div', { class: 'abschnitt-kopf' }, h('h2', {}, 'Zutaten'), personenWahl(personen, setzePersonen)),
+      faktor !== 1 ? h('p', { class: 'hinweis klein' }, `Umgerechnet. Das Rezept ist für ${grundPortionen(rezept)} ${grundPortionen(rezept) === 1 ? 'Person' : 'Personen'} geschrieben.`) : null,
       (rezept.zutaten ?? []).length
-        ? h('ul', { class: 'zutaten' }, rezept.zutaten.map((z) => h('li', {}, h('span', { class: 'menge' }, z.menge || ''), h('span', {}, z.name))))
+        ? h('ul', { class: 'zutaten' }, rezept.zutaten.map((z) => h('li', {}, h('span', { class: 'menge' }, skaliereMenge(z.menge, faktor)), h('span', {}, z.name))))
         : h('p', { class: 'hinweis' }, 'Keine Zutaten eingetragen.'),
     ),
     (rezept.schritte ?? []).length ? h('section', { class: 'abschnitt' },
       h('h2', {}, 'Zubereitung'),
-      h('ol', { class: 'schritte' }, rezept.schritte.map((s) => h('li', {}, s))),
+      h('ol', { class: 'schritte' }, rezept.schritte.map((s) => h('li', {}, schrittInhalt(s, rezept, faktor)))),
     ) : null,
 
     bewertungsBereich(rezept, ctx),

@@ -1,19 +1,15 @@
-import { h, knopf, toast, ich, setzeIch } from '../ui.js';
+import { h, knopf, toast, personWahl } from '../ui.js';
 import { demoModus, ladeAlles } from '../db.js';
 
 export default function einstellungen(el, ctx) {
-  const name = h('input', { class: 'eingabe', value: ich(), placeholder: 'Dein Vorname', 'aria-label': 'Dein Vorname' });
+  const bekannt = [...ctx.daten.bewertungen.map((b) => b.person), ...ctx.daten.wochenplan.map((p) => p.fuer)];
 
   el.append(
     h('h1', {}, 'Einstellungen'),
     h('section', { class: 'abschnitt' },
       h('h2', {}, 'Wer benutzt dieses Handy?'),
-      h('p', { class: 'hinweis' }, 'Der Name steht an deinen Bewertungen.'),
-      h('div', { class: 'zeile' }, name, knopf('Speichern', () => {
-        if (!name.value.trim()) return toast('Bitte einen Namen eingeben.');
-        setzeIch(name.value);
-        toast('Name gespeichert.', 'ok');
-      }, 'primaer')),
+      h('p', { class: 'hinweis' }, 'Der Name steht an deinen Bewertungen. Wenn du an einem Abend allein isst, bekommst du Fisch nur vorgeschlagen, wenn du ihn magst.'),
+      personWahl(bekannt, () => ctx.render()),
     ),
     demoModus
       ? h('section', { class: 'abschnitt' },

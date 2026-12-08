@@ -2,28 +2,44 @@
 import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './datum.js';
 import { normName, zahlText } from './einkauf.js';
 import { durchschnitt, istFisch } from './regeln.js';
+import { GERAETE, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
 
+/** Wer an einem Abend isst: zusammen (kein Fisch) oder eine Person allein. */
+function werIsst(eintrag) {
+  if (!eintrag?.fuer) return 'zusammen, kein Fisch';
+  return `nur ${eintrag.fuer}, ${eintrag.fisch_ok ? 'Fisch erlaubt' : 'kein Fisch'}`;
+}
+
 export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan, wochenTage, heute }) {
   const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
+  const planVon = (d) => wochenplan.find((p) => p.datum === d);
+  const fischTage = wochenTage.filter((d) => planVon(d)?.fisch_ok);
   const z = [];
-  z.push(`Hallo Claude, bitte plane unsere Abendessen für die Woche vom ${kurzDatum(wochenTage[0])} bis ${kurzDatum(wochenTage[6])}${wochenTage[6].slice(0, 4)} (zwei Personen).`);
+  z.push(`Hallo Claude, bitte plane unsere Abendessen für die Woche vom ${kurzDatum(wochenTage[0])} bis ${kurzDatum(wochenTage[6])}${wochenTage[6].slice(0, 4)}. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
   z.push('');
   z.push('Regeln:');
-  z.push('- Kein Fisch.');
+  z.push(fischTage.length
+    ? '- Fisch und Meeresfrüchte nur an Abenden, bei denen unten „Fisch erlaubt“ steht. Sonst nichts aus dem Meer.'
+    : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
   z.push('- Kein Gericht, das wir in den letzten 7 Tagen gegessen haben.');
   z.push('- Gut bewertete Gerichte bevorzugen, Abwechslung bei den Tags.');
   z.push('- Möglichst nutzen, was im Vorrat „da“ oder „fast leer“ ist.');
   z.push('- Ein Abend darf "frei" sein.');
   z.push('- Nur Rezepte aus der Liste unten verwenden, Namen exakt so schreiben.');
   z.push('');
+  z.push(`Unsere Küche: ${GERAETE.join(', ')}.`);
+  z.push('');
+  z.push('Wer isst an welchem Abend:');
+  for (const d of wochenTage) z.push(`- ${wochentagName(d)} ${kurzDatum(d)}: ${werIsst(planVon(d))}`);
+  z.push('');
   z.push('Antworte zum Schluss mit genau diesem JSON (alle 7 Tage):');
   z.push(JSON.stringify({ woche: WOCHENTAGE.map((tag, i) => ({ tag, rezept: i === 6 ? 'frei' : 'Rezeptname' })) }));
   z.push('');
 
   z.push('Rezepte (Name | Dauer | Geräte | Tags | Bewertung):');
-  const erlaubt = rezepte.filter((r) => !istFisch(r)).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
+  const erlaubt = rezepte.filter((r) => fischTage.length || !istFisch(r)).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
   if (!erlaubt.length) z.push('- (noch keine Rezepte)');
   for (const r of erlaubt) {
     const schnitt = durchschnitt(bewertungen, r.id);
@@ -34,7 +50,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
       `- ${r.titel}`,
       r.dauer_min ? `${r.dauer_min} min` : '–',
       r.geraete?.length ? r.geraete.join(', ') : '–',
-      r.tags?.length ? r.tags.join(', ') : '–',
+      [...(r.tags ?? []), ...(istFisch(r) && !(r.tags ?? []).some((t) => normName(t) === 'fisch') ? ['Fisch'] : [])].join(', ') || '–',
       schnitt == null ? 'unbewertet' : `${zahlText(schnitt)} Sterne (${einzel.join('; ')})`,
     ].join(' | '));
   }
@@ -95,7 +111,7 @@ const BEISPIEL = '{"woche": [{"tag": "Montag", "rezept": "Spaghetti Bolognese"},
  * Liest den Plan von Claude.
  * @returns {{ok: true, eintraege: [{datum, rezept_id}]} | {ok: false, fehler: string[]}}
  */
-export function planEinlesen(text, { rezepte, wochenTage }) {
+export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [] }) {
   if (!text || !text.trim()) return { ok: false, fehler: ['Das Feld ist leer. Bitte die Antwort von Claude einfügen.'] };
   let daten;
   try {
@@ -135,6 +151,11 @@ export function planEinlesen(text, { rezepte, wochenTage }) {
     if (!rezept) {
       const aehnlich = rezepte.find((r) => normName(r.titel).includes(normName(name)) || normName(name).includes(normName(r.titel)));
       fehler.push(`${nr} (${wochentagName(datum)}): Rezept „${name}“ gibt es nicht.${aehnlich ? ` Meintest du „${aehnlich.titel}“?` : ''}`);
+      return;
+    }
+    const plan = wochenplan.find((p) => p.datum === datum);
+    if (istFisch(rezept) && !plan?.fisch_ok) {
+      fehler.push(`${nr} (${wochentagName(datum)}): „${rezept.titel}“ ist Fisch oder Meeresfrüchte. An diesem Abend ${plan?.fuer ? `isst ${plan.fuer} allein ohne Fisch` : 'esst ihr zusammen'}.`);
       return;
     }
     eintraege.push({ datum, rezept_id: rezept.id });

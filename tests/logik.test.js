@@ -133,3 +133,99 @@ describe('Plan von Claude', () => {
     expect(text).not.toContain('Lachs');
   });
 });
+
+// ── Neu: Personen, Kochmodus, Fisch pro Abend ──────────────
+import { skaliereMenge } from '../src/einkauf.js';
+import { schrittTeile, timerAus, mengenImText } from '../src/kochen.js';
+
+describe('Mengen umrechnen', () => {
+  it('rechnet auf andere Personenzahl um und rundet küchentauglich', () => {
+    expect(skaliereMenge('300 g', 1.5)).toBe('450 g');
+    expect(skaliereMenge('150 g', 1.5)).toBe('230 g');
+    expect(skaliereMenge('1', 0.5)).toBe('½');
+    expect(skaliereMenge('1/2 TL', 1.5)).toBe('¾ TL');
+    expect(skaliereMenge('etwas', 2)).toBe('etwas');
+    expect(skaliereMenge('200 g', 1)).toBe('200 g');
+    expect(mengenImText('150 g Reis mit 300 ml Wasser, 12 Min. köcheln', 2)).toBe('300 g Reis mit 600 ml Wasser, 12 Min. köcheln');
+  });
+  it('Einkaufsliste nutzt den Faktor pro Abend', () => {
+    const { liste } = einkaufsliste([
+      { ...r('a', 'A', { zutaten: [{ menge: '300 g', name: 'Hähnchen' }] }), faktor: 0.5 },
+      r('b', 'B', { zutaten: [{ menge: '100 g', name: 'Hähnchen' }] }),
+    ]);
+    expect(liste[0].menge).toBe('250 g');
+  });
+});
+
+describe('Kochschritte', () => {
+  const zutaten = [
+    { menge: '300 g', name: 'Hähnchenbrustfilet' },
+    { menge: '150 g', name: 'Reis (Langkorn oder Basmati)' },
+    { menge: '1', name: 'Zwiebel' },
+    { menge: '150 ml', name: 'Gemüsebrühe' },
+    { menge: '1 EL', name: 'Öl' },
+    { menge: '', name: 'Salz' },
+  ];
+  const text = (schritt, faktor = 1) => schrittTeile(schritt, zutaten, faktor).teile
+    .map((t) => (t.art === 'hinweis' ? `[${t.text}]` : t.text)).join('');
+
+  it('setzt Mengen hinter die Zutaten', () => {
+    expect(text('Zwiebel würfeln, Hähnchen anbraten.')).toBe('Zwiebel[1] würfeln, Hähnchen[300 g Hähnchenbrustfilet] anbraten.');
+    expect(text('Mit der Brühe ablöschen.')).toBe('Mit der Brühe[150 ml Gemüsebrühe] ablöschen.');
+    expect(text('Salz dazu.')).toBe('Salz dazu.');
+  });
+  it('wiederholt keine Menge, die schon im Text steht, und rechnet sie um', () => {
+    expect(text('Reis kochen: 150 g Reis mit Wasser aufkochen.')).toBe('Reis kochen: 150 g Reis mit Wasser aufkochen.');
+    expect(text('1 EL Öl erhitzen, Hähnchen braten.', 2)).toBe('2 EL Öl erhitzen, Hähnchen[600 g Hähnchenbrustfilet] braten.');
+  });
+  it('„Gemüse“ ist nicht die Gemüsebrühe', () => {
+    expect(text('Gemüse waschen.')).toBe('Gemüse waschen.');
+  });
+  it('findet Timer', () => {
+    expect(timerAus('12 Min. köcheln, dann 10 Min. quellen')).toEqual([{ minuten: 12, text: '12 Min.' }, { minuten: 10, text: '10 Min.' }]);
+    expect(timerAus('5 bis 6 Minuten braten')).toEqual([{ minuten: 5, text: '5–6 Min.' }]);
+    expect(timerAus('1 Stunde schmoren')[0].minuten).toBe(60);
+    expect(timerAus('Zwiebel würfeln')).toEqual([]);
+  });
+});
+
+describe('Fisch pro Abend', () => {
+  const lachs = r('l', 'Lachs', { zutaten: [{ menge: '200 g', name: 'Lachsfilet' }] });
+  const garnelen = r('g', 'Pasta', { zutaten: [{ menge: '200 g', name: 'Garnelen' }] });
+  it('erkennt auch Meeresfrüchte', () => {
+    expect(istFisch(garnelen)).toBe(true);
+    expect(istFisch(r('x', 'X', { zutaten: [{ name: 'Tintenfischringe' }] }))).toBe(true);
+  });
+  it('Fisch nur, wenn der Abend es erlaubt', () => {
+    const basis = { rezepte: [lachs], bewertungen: [], gegessen: [], plan: [], datum: '2026-12-08' };
+    expect(vorschlag(basis)).toBeNull();
+    expect(vorschlag({ ...basis, fischOk: true }).id).toBe('l');
+  });
+  it('Plan von Claude: Fisch an einem gemeinsamen Abend wird abgelehnt', () => {
+    const wochenTage = wocheTage('2026-12-07');
+    const text = '{"woche": [{"tag": "Montag", "rezept": "Lachs"}, {"tag": "Dienstag", "rezept": "Lachs"}]}';
+    const e = planEinlesen(text, { rezepte: [lachs], wochenTage, wochenplan: [{ datum: '2026-12-08', fuer: 'Anna', fisch_ok: true }] });
+    expect(e.ok).toBe(false);
+    expect(e.fehler).toHaveLength(1);
+    expect(e.fehler[0]).toMatch(/Montag.*esst ihr zusammen/);
+  });
+  it('Export nennt Küche und wer isst, mit Fisch nur bei Erlaubnis', () => {
+    const wochenTage = wocheTage('2026-12-07');
+    const text = exportText({
+      rezepte: [lachs], bewertungen: [], gegessen: [], vorrat: [], heute: '2026-12-08', wochenTage,
+      wochenplan: [{ datum: '2026-12-09', fuer: 'Anna', fisch_ok: true }],
+    });
+    expect(text).toContain('Airfryer');
+    expect(text).toContain('Mittwoch 9.12.: nur Anna, Fisch erlaubt');
+    expect(text).toContain('Montag 7.12.: zusammen, kein Fisch');
+    expect(text).toContain('- Lachs |');
+  });
+});
+
+import { schrittKopf } from '../src/kochen.js';
+describe('Schritt-Überschrift', () => {
+  it('trennt „Titel: Text“', () => {
+    expect(schrittKopf('Reis kochen (ca. 25 Min.): 150 g Reis aufkochen.')).toEqual({ titel: 'Reis kochen (ca. 25 Min.)', text: '150 g Reis aufkochen.' });
+    expect(schrittKopf('Zwiebel würfeln. Dann: anbraten').titel).toBeNull();
+  });
+});

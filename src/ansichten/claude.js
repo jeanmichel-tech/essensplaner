@@ -31,7 +31,7 @@ export default function claude(el, ctx) {
   const fehlerBox = h('div', { id: 'claude-fehler', class: 'fehler-box', role: 'alert', hidden: true });
 
   function uebernehmen() {
-    const e = planEinlesen(feld.value, { rezepte: ctx.daten.rezepte, wochenTage: tage });
+    const e = planEinlesen(feld.value, { rezepte: ctx.daten.rezepte, wochenTage: tage, wochenplan: ctx.daten.wochenplan });
     if (!e.ok) {
       fehlerBox.replaceChildren(
         h('strong', {}, 'Plan nicht übernommen'),

@@ -8,7 +8,9 @@ const FISCH_WOERTER = [
   'fisch', 'lachs', 'thunfisch', 'forelle', 'kabeljau', 'seelachs', 'dorsch', 'hering', 'matjes',
   'makrele', 'sardine', 'sardelle', 'anchovi', 'dorade', 'zander', 'pangasius', 'scholle', 'barsch',
   'garnele', 'shrimp', 'scampi', 'gamba', 'krabbe', 'hummer', 'languste', 'muschel', 'tintenfisch',
-  'calamari', 'oktopus', 'meeresfrücht', 'surimi',
+  'calamari', 'oktopus', 'meeresfrücht', 'surimi', 'krebs', 'auster', 'kaviar', 'heilbutt', 'steinbutt',
+  'seeteufel', 'karpfen', 'tilapia', 'sushi', 'pulpo', 'sepia', 'jakobsmuschel', 'prawn', 'lachsforelle',
+  'rotbarsch', 'wolfsbarsch', 'thunfisch', 'stockfisch', 'meeresalge',
 ];
 // Kein Fisch im Sinne der Regel (Würzmittel oder nur der Name klingt so)
 const AUSNAHMEN = ['fischsauce', 'fischsoße', 'fischsosse', 'lachsschinken', 'muschelnudel'];
@@ -35,16 +37,17 @@ export function gesperrt(rezeptId, datum, gegessen, plan) {
     || plan.some((p) => p.rezept_id === rezeptId && p.datum !== datum && nah(p.datum));
 }
 
-export function kandidaten({ rezepte, gegessen, plan, datum, ausser = [] }) {
-  return rezepte.filter((r) => !ausser.includes(r.id) && !istFisch(r) && !gesperrt(r.id, datum, gegessen, plan));
+/** fischOk: nur an Abenden, an denen jemand allein isst, der Fisch mag. */
+export function kandidaten({ rezepte, gegessen, plan, datum, ausser = [], fischOk = false }) {
+  return rezepte.filter((r) => !ausser.includes(r.id) && (fischOk || !istFisch(r)) && !gesperrt(r.id, datum, gegessen, plan));
 }
 
 /**
  * Wählt ein Rezept zufällig, gewichtet nach Bewertung (Sterne²; unbewertet zählt wie 3 Sterne).
  * @returns Rezept oder null, wenn nichts passt
  */
-export function vorschlag({ rezepte, bewertungen, gegessen, plan, datum, ausser = [], zufall = Math.random }) {
-  const k = kandidaten({ rezepte, gegessen, plan, datum, ausser });
+export function vorschlag({ rezepte, bewertungen, gegessen, plan, datum, ausser = [], fischOk = false, zufall = Math.random }) {
+  const k = kandidaten({ rezepte, gegessen, plan, datum, ausser, fischOk });
   if (!k.length) return null;
   const gewichte = k.map((r) => (durchschnitt(bewertungen, r.id) ?? 3) ** 2);
   let x = zufall() * gewichte.reduce((a, b) => a + b, 0);

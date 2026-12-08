@@ -1,6 +1,6 @@
-import { h, icon, knopf, toast, sterne } from '../ui.js';
+import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl } from '../ui.js';
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
-import { durchschnitt, vorschlag } from '../regeln.js';
+import { durchschnitt, istFisch, vorschlag } from '../regeln.js';
 import { exportText } from '../claude.js';
 
 export function wochenNav(ctx) {
@@ -25,7 +25,9 @@ export default function woche(el, ctx) {
   const rezeptVon = (id) => daten.rezepte.find((r) => r.id === id);
 
   function wuerfeln(datum, ausser = []) {
+    const fischOk = !!daten.wochenplan.find((p) => p.datum === datum)?.fisch_ok;
     const r = vorschlag({
+      fischOk,
       rezepte: daten.rezepte,
       bewertungen: daten.bewertungen,
       gegessen: daten.gegessen,
@@ -35,7 +37,7 @@ export default function woche(el, ctx) {
     });
     if (!r) {
       if (!daten.rezepte.length) toast('Noch keine Rezepte. Lege zuerst unter „Rezepte“ welche an.');
-      else toast(ausser.length ? 'Kein anderes Rezept passt gerade.' : 'Kein Rezept passt: Alle sind Fisch, schon geplant oder in den letzten 7 Tagen gegessen.');
+      else toast(ausser.length ? 'Kein anderes Rezept passt gerade.' : `Kein Rezept passt: Alle sind ${fischOk ? '' : 'Fisch, '}schon geplant oder in den letzten 7 Tagen gegessen.`);
       return;
     }
     ctx.aendern('wochenplan', { datum, rezept_id: r.id });
@@ -64,6 +66,33 @@ export default function woche(el, ctx) {
     );
   }
 
+  /** Zusammen ↔ nur ich. Allein darf es Fisch geben, wenn die Person ihn mag. */
+  function werIsstKnopf(datum, plan) {
+    const name = ich();
+    const allein = plan?.fuer;
+    const text = allein ? `Nur ${allein}${plan.fisch_ok ? ', Fisch ok' : ''}` : 'Zusammen';
+    return h('button', {
+      type: 'button',
+      class: `wer-isst${allein ? ' allein' : ''}`,
+      'aria-label': `Wer isst am ${wochentagName(datum)}: ${text}. Antippen zum Ändern.`,
+      onclick: () => {
+        if (allein) return ctx.aendern('wochenplan', { datum, fuer: null, fisch_ok: false, rezept_id: plan.rezept_id ?? null });
+        if (!name) { toast('Sag oben zuerst, wer du bist.'); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        ctx.aendern('wochenplan', { datum, fuer: name, fisch_ok: ichFisch(), rezept_id: plan?.rezept_id ?? null });
+        toast(ichFisch() ? `Nur du isst: Fisch ist an diesem Abend erlaubt.` : 'Nur du isst an diesem Abend.');
+      },
+    }, icon('personen', 18), text);
+  }
+
+  if (!ich()) {
+    const bekannt = [...daten.bewertungen.map((b) => b.person), ...daten.wochenplan.map((p) => p.fuer)];
+    el.append(h('section', { class: 'willkommen' },
+      h('h2', {}, 'Wer bist du?'),
+      h('p', {}, 'Einmal pro Handy. Dann weiß die App, ob du Fisch magst, wenn du allein isst.'),
+      personWahl(bekannt, () => ctx.render()),
+    ));
+  }
+
   el.append(wochenNav(ctx));
 
   const liste = h('ol', { class: 'abende' });
@@ -80,6 +109,7 @@ export default function woche(el, ctx) {
         h('span', { class: 'wochentag' }, wochentagName(datum)),
         h('span', { class: 'datum' }, istHeute ? `heute, ${kurzDatum(datum)}` : kurzDatum(datum)),
       ),
+      werIsstKnopf(datum, plan),
       h('div', { class: 'abend-inhalt' },
         rezept
           ? h('button', { type: 'button', class: 'abend-rezept', onclick: () => ctx.navigiere('rezept', rezept.id) },
@@ -88,6 +118,7 @@ export default function woche(el, ctx) {
               rezept.dauer_min ? h('span', {}, `${rezept.dauer_min} min`) : null,
               (rezept.geraete ?? []).slice(0, 2).map((g) => h('span', {}, g)),
               schnitt != null ? h('span', { class: 'sterne', 'aria-label': `${schnitt} von 5 Sternen` }, sterne(schnitt)) : null,
+              istFisch(rezept) ? h('span', { class: `marke marke-fisch${plan.fisch_ok ? '' : ' warnung'}` }, plan.fisch_ok ? 'Fisch' : 'Fisch, isst nicht jeder!') : null,
             ))
           : h('p', { class: 'abend-leer' }, 'Frei'),
         h('div', { class: 'abend-knoepfe' },
@@ -117,7 +148,7 @@ export default function woche(el, ctx) {
 
   el.append(h('section', { class: 'claude-block' },
     h('h2', {}, 'Mit Claude planen'),
-    h('p', {}, 'Kopiert Bewertungen, Gegessen-Log, Vorrat und Rezeptnamen. Den Plan, den Claude zurückgibt, fügst du danach hier ein.'),
+    h('p', {}, 'Kopiert Rezepte, Bewertungen, Gegessen-Log, Vorrat, eure Küchengeräte und wer an welchem Abend isst. Den Plan, den Claude zurückgibt, fügst du danach hier ein.'),
     h('div', { class: 'knopf-stapel' },
       knopf('Mit Claude planen', kopieren, 'primaer'),
       knopf('Plan von Claude einfügen', () => ctx.navigiere('claude', { modus: 'einfuegen' }), 'zweit'),

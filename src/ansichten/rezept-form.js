@@ -1,5 +1,6 @@
 import { h, knopf, toast, GERAETE } from '../ui.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
+import { HAUSHALT_PERSONEN } from '../kueche.js';
 
 export default function rezeptForm(el, ctx) {
   const { daten } = ctx;
@@ -9,9 +10,10 @@ export default function rezeptForm(el, ctx) {
 
   const titel = h('input', { class: 'eingabe', required: true, value: vorher?.titel ?? '', placeholder: 'z. B. Ofengemüse mit Feta', autocapitalize: 'sentences' });
   const dauer = h('input', { class: 'eingabe kurz', type: 'number', inputmode: 'numeric', min: 0, max: 1440, value: vorher?.dauer_min ?? '', placeholder: '30' });
+  const portionen = h('input', { class: 'eingabe kurz', type: 'number', inputmode: 'numeric', min: 1, max: 24, value: vorher?.portionen ?? HAUSHALT_PERSONEN });
   const quelle = h('input', { class: 'eingabe', type: 'url', inputmode: 'url', value: vorher?.quelle ?? '', placeholder: 'https://… oder „Kochbuch S. 42“' });
   const tags = h('input', { class: 'eingabe', value: (vorher?.tags ?? []).join(', '), placeholder: 'asiatisch, Pizza, Grill', autocapitalize: 'off' });
-  const schritte = h('textarea', { class: 'textfeld', rows: 6, value: (vorher?.schritte ?? []).join('\n'), placeholder: 'Ein Schritt pro Zeile' });
+  const schritte = h('textarea', { class: 'textfeld', rows: 6, value: (vorher?.schritte ?? []).join('\n'), placeholder: 'Ein Schritt pro Zeile. Mengen musst du nicht wiederholen, die App setzt sie selbst dazu.' });
 
   const geraeteGewaehlt = new Set(vorher?.geraete ?? []);
   const geraete = h('div', { class: 'chips', role: 'group', 'aria-label': 'Geräte' }, GERAETE.map((g) => h('button', {
@@ -59,6 +61,7 @@ export default function rezeptForm(el, ctx) {
       id: vorher?.id ?? crypto.randomUUID(),
       titel: t,
       dauer_min: Number.isNaN(d) ? null : d,
+      portionen: Math.max(1, Math.min(24, parseInt(portionen.value, 10) || HAUSHALT_PERSONEN)),
       geraete: GERAETE.filter((g) => geraeteGewaehlt.has(g)),
       tags: [...new Map(tags.value.split(',').map((x) => x.trim()).filter(Boolean).map((x) => [normName(x), x])).values()],
       quelle: quelle.value.trim() || null,
@@ -74,7 +77,10 @@ export default function rezeptForm(el, ctx) {
     h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
     h('form', { class: 'formular', onsubmit: (e) => { e.preventDefault(); speichern(); } },
       h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
-      h('label', { class: 'feld' }, h('span', {}, 'Dauer in Minuten'), dauer),
+      h('div', { class: 'zwei-felder' },
+        h('label', { class: 'feld' }, h('span', {}, 'Dauer in Minuten'), dauer),
+        h('label', { class: 'feld' }, h('span', {}, 'Für Personen'), portionen),
+      ),
       h('div', { class: 'feld' }, h('span', {}, 'Geräte'), geraete),
       h('label', { class: 'feld' }, h('span', {}, 'Tags, mit Komma getrennt'), tags), tagVorschlaege,
       h('div', { class: 'feld' },

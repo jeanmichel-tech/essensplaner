@@ -50,7 +50,8 @@ create table if not exists public.rezepte (
   zutaten     jsonb not null default '[]',   -- [{"menge": "200 g", "name": "Mehl"}]
   schritte    jsonb not null default '[]',   -- ["Wasser kochen", "..."]
   dauer_min   integer check (dauer_min is null or dauer_min between 0 and 1440),
-  geraete     text[] not null default '{}',  -- Herd, Pfanne, Topf, Ofen, Thermomix, Grill
+  geraete     text[] not null default '{}',  -- Herd, Pfanne, Topf, Ofen, Airfryer, Thermomix, Grill
+  portionen   integer not null default 2 check (portionen between 1 and 24),  -- Mengen gelten für so viele Personen
   tags        text[] not null default '{}',
   quelle      text,
   erstellt_am timestamptz not null default now()
@@ -80,7 +81,9 @@ create table if not exists public.vorrat (
 
 create table if not exists public.wochenplan (
   datum     date primary key,
-  rezept_id uuid references public.rezepte (id) on delete set null  -- leer = "frei"
+  rezept_id uuid references public.rezepte (id) on delete set null,  -- leer = "frei"
+  fuer      text,                                   -- leer = zusammen, sonst isst nur diese Person
+  fisch_ok  boolean not null default false          -- Fisch an diesem Abend erlaubt
 );
 
 create table if not exists public.einkauf_abgehakt (

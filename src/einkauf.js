@@ -68,6 +68,34 @@ export function zahlText(z) {
   return String(r).replace('.', ',');
 }
 
+const GLYPHE = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+
+/** Rundet eine umgerechnete Menge so, wie man in der Küche abmisst. */
+export function rundeMenge(z, einheit = '') {
+  if (['g', 'ml'].includes(einheit)) {
+    const schritt = z >= 100 ? 10 : z >= 20 ? 5 : 1;
+    return String(Math.max(schritt === 1 ? 1 : schritt, Math.round(z / schritt) * schritt));
+  }
+  if (['kg', 'l'].includes(einheit)) return zahlText(z);
+  const viertel = Math.max(0.25, Math.round(z * 4) / 4);
+  const ganz = Math.floor(viertel);
+  const rest = viertel - ganz;
+  if (!rest) return String(ganz);
+  return `${ganz || ''}${GLYPHE[rest]}`;
+}
+
+/** "200 g" mit Faktor 1,5 → "300 g". Text ohne Zahl bleibt, wie er ist. */
+export function skaliereMenge(menge, faktor = 1) {
+  const t = (menge ?? '').toString().trim();
+  if (!t || faktor === 1) return t;
+  const m = t.match(new RegExp(`^(${ZAHL})(\\s*)(.*)$`));
+  if (!m) return t;
+  const zahl = zahlLesen(m[1]);
+  if (zahl == null || Number.isNaN(zahl)) return t;
+  const einheit = einheitVon(m[3].split(/\s+/)[0]) ?? '';
+  return `${rundeMenge(zahl * faktor, einheit)}${m[2]}${m[3]}`.trim();
+}
+
 function mengeText(eintrag) {
   const teile = [];
   for (const [einheit, summe] of eintrag.summen) {
@@ -83,13 +111,15 @@ function mengeText(eintrag) {
 
 /**
  * Baut die Einkaufsliste.
- * @param rezepte Rezepte aus dem Wochenplan (ein Rezept zweimal geplant = zweimal in der Liste)
+ * @param rezepte Rezepte aus dem Wochenplan (ein Rezept zweimal geplant = zweimal in der Liste);
+ *                optional mit `faktor` für die Personenzahl
  * @param vorrat  [{zutat, status}]
  * @returns {{liste: Array, vorhanden: Array}} vorhanden = wegen Vorrat "da" ausgeblendet
  */
 export function einkaufsliste(rezepte, vorrat = []) {
   const map = new Map();
   for (const r of rezepte) {
+    const faktor = r.faktor ?? 1;
     for (const z of r.zutaten ?? []) {
       const key = normName(z.name);
       if (!key) continue;
@@ -102,6 +132,7 @@ export function einkaufsliste(rezepte, vorrat = []) {
         continue;
       }
       let { zahl, einheit } = p;
+      zahl *= faktor;
       if (einheit === 'kg') { zahl *= 1000; einheit = 'g'; }
       if (einheit === 'l') { zahl *= 1000; einheit = 'ml'; }
       e.summen.set(einheit, (e.summen.get(einheit) ?? 0) + zahl);

@@ -64,9 +64,9 @@ Der Teil hinter `#` wird nie an GitHub geschickt. Den Link nur privat weitergebe
 
 **Android (Chrome):** Link in Chrome öffnen → Menü ⋮ → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
 
-Danach startet die App wie eine normale App mit dem Teller-Icon. Fragt sie doch nach dem Code, den Link oder nur den Code einfügen, er wird dann auf dem Gerät gespeichert.
+Danach startet die App wie eine normale App mit dem Lagunen-Teller-Icon. Fragt sie doch nach dem Code, den Link oder nur den Code einfügen, er wird dann auf dem Gerät gespeichert.
 
-Beim ersten Bewerten fragt die App einmal pro Handy „Wer bist du?“. Der Name steht an euren Bewertungen und lässt sich in den Einstellungen ändern.
+Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fisch und Meeresfrüchte isst. Der Name steht an euren Bewertungen. Beides lässt sich in den Einstellungen ändern.
 
 ---
 
@@ -74,18 +74,19 @@ Beim ersten Bewerten fragt die App einmal pro Handy „Wer bist du?“. Der Name
 
 | Bereich | Was passiert |
 |---|---|
-| **Woche** | 7 Abende (Mo–So). „Vorschlag“ füllt einen freien Abend, „Neu würfeln“ tauscht aus, „Selbst wählen“ per Liste. Bei heute und vergangenen Abenden „Gegessen?“ antippen, das schreibt ins Log. |
-| **Einkauf** | Zutaten der Abende ab heute, gleiche Zutaten zusammengerechnet (g/kg, ml/l, Stück …). Was im Vorrat „da“ ist, fehlt. Abhaken ist für beide sichtbar. Abgehakte können mit einem Tipp in den Vorrat als „da“. |
+| **Woche** | 7 Abende (Mo–So). „Vorschlag“ füllt einen freien Abend, „Neu würfeln“ tauscht aus, „Selbst wählen“ per Liste. „Zusammen“ antippen macht daraus „Nur ich“: Dann isst nur die Person auf diesem Handy, und wenn sie Fisch mag, darf auch Fisch vorkommen. Bei heute und vergangenen Abenden „Gegessen?“ antippen, das schreibt ins Log. |
+| **Einkauf** | Zutaten der Abende ab heute, gleiche Zutaten zusammengerechnet (g/kg, ml/l, Stück …). Mengen für 2 Personen, an „Nur …“-Abenden für eine. Was im Vorrat „da“ ist, fehlt. Abhaken ist für beide sichtbar. Abgehakte können mit einem Tipp in den Vorrat als „da“. |
 | **Vorrat** | Pro Zutat „da“, „fast leer“ oder „leer“. Nochmal tippen entfernt den Status. Neue Zutaten über das Suchfeld. |
-| **Rezepte** | Titel, Zutaten (Menge + Name, auch mehrere Zeilen auf einmal einfügbar), Schritte, Dauer, Geräte, Tags, Quelle/Link. Bewertung 1–5 Sterne + Notiz pro Person. |
+| **Rezepte** | Titel, Personenzahl, Zutaten (Menge + Name, auch mehrere Zeilen auf einmal einfügbar), Schritte, Dauer, Geräte, Tags, Quelle/Link. Mit „−/+“ auf andere Personenzahl umrechnen. In den Schritten steht die Menge direkt hinter der Zutat. Bewertung 1–5 Sterne + Notiz pro Person. |
+| **Kochmodus** | „Kochen starten“ im Rezept: erst alles bereitlegen (abhaken), dann Schritt für Schritt mit großen Knöpfen oder Wischen. Zeiten im Schritt („12 Min.“) werden zu Timer-Knöpfen. Der Bildschirm bleibt an. Am Ende als gegessen eintragen und bewerten. |
 | **Log** | Wann ihr was gegessen habt. Nachtragen und Löschen möglich. |
 
 **Regeln für Vorschläge** (in [`src/regeln.js`](src/regeln.js)):
-- Kein Fisch: Tag „Fisch“/„Meeresfrüchte“ oder Fisch in den Zutaten (Lachs, Garnelen …). Fischsauce, Lachsschinken und Muschelnudeln zählen nicht.
+- Kein Fisch und nichts aus dem Meer: Tag „Fisch“/„Meeresfrüchte“ oder Fisch in den Zutaten (Lachs, Garnelen, Muscheln, Tintenfisch …). Fischsauce, Lachsschinken und Muschelnudeln zählen nicht. Ausnahme: Abende „Nur …“ einer Person, die Fisch isst.
 - Nicht innerhalb von 7 Tagen nach dem letzten Essen und nicht zweimal in derselben Woche.
 - Gut bewertete Rezepte kommen häufiger dran (Gewicht = Sterne², unbewertet zählt wie 3 Sterne).
 
-**Mit Claude planen:** Der Knopf kopiert einen Text mit Rezeptnamen, Bewertungen, Log der letzten 30 Tage und Vorrat. In Claude einfügen. Claude antwortet mit JSON wie
+**Mit Claude planen:** Der Knopf kopiert einen Text mit Rezeptnamen, Bewertungen, Log der letzten 30 Tage, Vorrat, euren Küchengeräten (Liste in [`src/kueche.js`](src/kueche.js)) und wer an welchem Abend isst. In Claude einfügen. Claude antwortet mit JSON wie
 `{"woche": [{"tag": "Montag", "rezept": "Spaghetti Bolognese"}, {"tag": "Dienstag", "rezept": "frei"}]}`.
 Die Antwort unter „Plan von Claude einfügen“ einfügen. Ein Codeblock oder Text drumherum stört nicht. Bei Fehlern sagt die App genau, welcher Eintrag nicht passt, und übernimmt dann nichts.
 
@@ -97,6 +98,7 @@ Die Antwort unter „Plan von Claude einfügen“ einfügen. Ein Codeblock oder 
 - **„Dieser Code passt zu keinem Haushalt“:** Link prüfen (Code vollständig?). Im SQL Editor `select code from public.haushalt;`.
 - **Code wechseln** (z. B. wenn der Link in falsche Hände geraten ist): Im SQL Editor die zwei Zeilen am Ende von `schema.sql` unter „Code wechseln“ ausführen, dann den neuen Link verschicken und auf beiden Handys in den Einstellungen „Anderen Haushalts-Code eingeben“.
 - **„Nicht gespeichert: …“** nach dem Einrichten: Prüfen, ob `schema.sql` komplett durchgelaufen ist. Erscheint ein Hinweis auf CORS oder `x-haushalt`, bitte melden: Dann muss der Code-Header anders übergeben werden.
+- **Update Dezember 2026 (Personen, „Wer isst“):** Wer die Datenbank vorher angelegt hat, führt einmal [`supabase/update-2026-12-personen.sql`](supabase/update-2026-12-personen.sql) im SQL Editor aus. Für euer Projekt ist das schon erledigt.
 - **Neue Version kommt nicht an:** App einmal ganz schließen und neu öffnen. Der Offline-Speicher lädt die Seite beim Start neu, sobald Netz da ist.
 
 ## Lokal entwickeln
@@ -127,11 +129,14 @@ public/                    Manifest, Service Worker, Icons, Startbild
 src/main.js                Navigation, Haushalts-Code, Abgleich alle 30 s
 src/db.js                  Supabase bzw. Demo-Speicher
 src/regeln.js              Vorschlagsregeln
+src/kueche.js              Küchengeräte und Haushaltsgröße
+src/kochen.js              Mengen in den Schritten, Timer
 src/einkauf.js             Mengen lesen und zusammenfassen
 src/claude.js              Text für Claude, JSON-Plan einlesen
 src/ansichten/             Die Bildschirme
-src/style.css              Gestaltung „Emaille“ (hell und dunkel)
+src/style.css              Gestaltung „Lagune“ (Strand, Türkis, Koralle)
 supabase/schema.sql        Tabellen und Zugriffsregeln
+supabase/update-*.sql      Nachträgliche Änderungen für bestehende Datenbanken
 tests/                     Tests für Regeln, Einkauf und Claude-Import
 design/                    Originalbilder für Icon und Startbild (Higgsfield)
 .github/workflows/         Automatisches Veröffentlichen
