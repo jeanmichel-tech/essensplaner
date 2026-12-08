@@ -39,7 +39,7 @@ export default function claude(el, ctx) {
     const anlegen = knopf('', async () => {
       const rows = e.neueRezepte.filter((r) => gewaehlt.has(r.id));
       if (!rows.length) return toast('Bitte mindestens ein Rezept auswählen.');
-      await ctx.aendern('rezepte', rows);
+      await ctx.aendern('rezepte', [...rows, ...(e.bilder ?? []).map((b) => ({ id: b.id, bild: b.bild }))]);
       toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von Claude“).`, 'ok');
       ctx.navigiere('rezepte', null, { ersetzen: true });
     }, 'primaer');
@@ -68,8 +68,46 @@ export default function claude(el, ctx) {
     auswahlBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  /** Nur Bilder für vorhandene Rezepte: Vorschau, auswählen, übernehmen. */
+  function bilderZeigen(e) {
+    const gewaehlt = new Set(e.bilder.map((b) => b.id));
+    const knopfSpeichern = knopf('', async () => {
+      const rows = e.bilder.filter((b) => gewaehlt.has(b.id)).map((b) => ({ id: b.id, bild: b.bild }));
+      if (!rows.length) return toast('Bitte mindestens ein Bild auswählen.');
+      await ctx.aendern('rezepte', rows);
+      toast(`${rows.length === 1 ? '1 Bild' : `${rows.length} Bilder`} übernommen.`, 'ok');
+      ctx.navigiere('rezepte', null, { ersetzen: true });
+    }, 'primaer');
+    const beschrifte = () => { knopfSpeichern.textContent = gewaehlt.size === 1 ? '1 Bild übernehmen' : `${gewaehlt.size} Bilder übernehmen`; };
+    beschrifte();
+    auswahlBox.replaceChildren(...[
+      h('h2', {}, 'Passen die Bilder?'),
+      h('p', { class: 'hinweis' }, 'Haken weg bei allem, was nicht passt. Bilder, die nicht laden, sind schon abgewählt.'),
+      e.eigenesFoto?.length ? h('p', { class: 'hinweis' }, `Behalten eure eigenen Fotos: ${e.eigenesFoto.join(', ')}.`) : null,
+      e.unbekannt?.length ? h('p', { class: 'hinweis' }, `Nicht gefunden: ${e.unbekannt.join(', ')}.`) : null,
+      h('ul', { class: 'einkauf-liste' }, e.bilder.map((b) => {
+        const haken = h('input', { type: 'checkbox', checked: true, onchange: (ev) => { if (ev.target.checked) gewaehlt.add(b.id); else gewaehlt.delete(b.id); beschrifte(); } });
+        const detail = h('span', { class: 'einkauf-detail' }, b.vorher ? 'ersetzt das bisherige Bild' : 'neu');
+        return h('li', {},
+          h('label', { class: 'einkauf-zeile bild-zeile' },
+            haken,
+            h('span', { class: 'einkauf-text' }, h('span', { class: 'einkauf-name' }, b.titel), detail),
+            h('img', {
+              class: 'rezept-vorschau', src: b.bild, alt: '', referrerpolicy: 'no-referrer',
+              onerror: (ev) => { ev.currentTarget.remove(); haken.checked = false; gewaehlt.delete(b.id); detail.textContent = 'Bild lädt nicht'; beschrifte(); },
+            }),
+          ));
+      })),
+      h('div', { class: 'knopf-stapel' }, knopfSpeichern),
+    ].filter(Boolean));
+    auswahlBox.hidden = false;
+    fehlerBox.hidden = true;
+    auswahlBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function uebernehmen() {
     const e = planEinlesen(feld.value, { rezepte: ctx.daten.rezepte, wochenTage: tage, wochenplan: ctx.daten.wochenplan });
+    if (e.ok && !e.eintraege.length && !e.neueRezepte.length && e.bilder?.length) return bilderZeigen(e);
     if (e.ok && !e.eintraege.length) return rezepteZeigen(e);
     if (!e.ok) {
       auswahlBox.hidden = true;
@@ -83,6 +121,7 @@ export default function claude(el, ctx) {
     }
     // Erst die neuen Rezepte speichern, der Plan verweist auf sie.
     if (e.neueRezepte.length) await ctx.aendern('rezepte', e.neueRezepte);
+    if (e.bilder?.length) await ctx.aendern('rezepte', e.bilder.map((b) => ({ id: b.id, bild: b.bild })));
     await ctx.aendern('wochenplan', e.eintraege);
     const neu = e.neueRezepte.length;
     toast(`Plan übernommen: ${e.eintraege.length} Abende${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von Claude“)` : ''}.`, 'ok');
@@ -90,14 +129,14 @@ export default function claude(el, ctx) {
   }
 
   el.append(
-    h('h1', {}, rezepteModus ? 'Neue Rezepte einfügen' : 'Plan von Claude einfügen'),
+    h('h1', {}, rezepteModus ? 'Antwort von Claude einfügen' : 'Plan von Claude einfügen'),
     h('p', { class: 'hinweis' }, rezepteModus
-      ? 'Füg die ganze Antwort von Claude ein. Danach wählst du aus, welche Rezepte angelegt werden.'
+      ? 'Füg die ganze Antwort von Claude ein: neue Rezepte oder Bilder für vorhandene Rezepte. Danach wählst du aus, was übernommen wird.'
       : `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
     h('label', { class: 'feld' }, h('span', {}, 'Antwort von Claude'), feld),
     fehlerBox,
     h('div', { class: 'knopf-stapel' },
-      knopf(rezepteModus ? 'Rezepte ansehen' : 'Plan übernehmen', uebernehmen, 'primaer'),
+      knopf(rezepteModus ? 'Ansehen und auswählen' : 'Plan übernehmen', uebernehmen, 'primaer'),
       knopf('Abbrechen', () => history.back(), 'zweit'),
     ),
     auswahlBox,

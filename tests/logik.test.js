@@ -410,3 +410,28 @@ describe('Bildlink von Claude', () => {
     expect(lies(undefined)).toBe(null);
   });
 });
+
+describe('Bilder für vorhandene Rezepte', () => {
+  const rezepte = [
+    { id: 'a', titel: 'Gnocchi-Pfanne mit Spinat' },
+    { id: 'b', titel: 'Linsen-Dal', bild: 'data:image/jpeg;base64,xx' },
+  ];
+  const opt = { rezepte, wochenTage: [], wochenplan: [] };
+  it('ordnet Bilder per Titel zu und lässt eigene Fotos in Ruhe', () => {
+    const e = planEinlesen(JSON.stringify({ bilder: [
+      { titel: 'Gnocchi-Pfanne mit Spinat', bild: 'https://example.org/g.jpg' },
+      { titel: 'Linsen-Dal', bild: 'https://example.org/d.jpg' },
+      { titel: 'Gibt es nicht', bild: 'https://example.org/x.jpg' },
+      { titel: 'Gnocchi-Pfanne mit Spinat', bild: 'https://example.org/seite.html' },
+    ] }), opt);
+    expect(e.ok).toBe(true);
+    expect(e.bilder.map((b) => [b.id, b.bild])).toEqual([['a', 'https://example.org/g.jpg']]);
+    expect(e.eigenesFoto).toEqual(['Linsen-Dal']);
+    expect(e.unbekannt).toEqual(['Gibt es nicht']);
+  });
+  it('nimmt das Bild aus neue_rezepte, wenn das Rezept schon da ist', () => {
+    const e = planEinlesen(JSON.stringify({ neue_rezepte: [{ titel: 'Gnocchi-Pfanne mit Spinat', zutaten: ['1 Ei'], schritte: ['x'], bild: 'https://example.org/g.webp' }] }), opt);
+    expect(e.ok).toBe(true);
+    expect(e.bilder[0].id).toBe('a');
+  });
+});

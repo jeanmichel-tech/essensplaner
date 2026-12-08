@@ -260,6 +260,9 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   } catch (e) {
     return { ok: false, fehler: [`Das ist kein gültiges JSON (${e.message}).`, `Erwartet wird zum Beispiel: ${BEISPIEL}`] };
   }
+  if (daten && typeof daten === 'object' && daten.woche == null && daten.neue_rezepte == null && Array.isArray(daten.bilder)) {
+    return bilderEinlesen(daten.bilder, rezepte);
+  }
   const nurRezepte = daten && typeof daten === 'object' && daten.woche == null && Array.isArray(daten.neue_rezepte);
   if (nurRezepte) daten.woche = [];
   if (!daten || typeof daten !== 'object' || !Array.isArray(daten.woche)) {
@@ -271,12 +274,18 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   const nachName = new Map(rezepte.map((r) => [normName(r.titel), r]));
   const neueRezepte = [];
   const schonDa = [];
+  const bilder = [];
   if (daten.neue_rezepte != null && !Array.isArray(daten.neue_rezepte)) fehler.push('"neue_rezepte" muss eine Liste sein.');
   (Array.isArray(daten.neue_rezepte) ? daten.neue_rezepte : []).slice(0, 14).forEach((e, i) => {
     const { rezept, fehler: f } = neuesRezept(e, `Neues Rezept ${i + 1}`);
     if (f) { fehler.push(f); return; }
     const key = normName(rezept.titel);
-    if (nachName.has(key)) { schonDa.push(nachName.get(key).titel); return; } // gibt es schon: das bestehende nehmen
+    if (nachName.has(key)) { // gibt es schon: das bestehende nehmen, höchstens das Bild übernehmen
+      const alt = nachName.get(key);
+      schonDa.push(alt.titel);
+      if (rezept.bild && !alt.bild) bilder.push({ id: alt.id, titel: alt.titel, bild: rezept.bild });
+      return;
+    }
     const neu = { id: neueId(), ...rezept };
     nachName.set(key, neu);
     neueRezepte.push(neu);
@@ -319,10 +328,45 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   });
 
   if (fehler.length) return { ok: false, fehler };
+  if (nurRezepte && !neueRezepte.length && bilder.length) return { ok: true, eintraege: [], neueRezepte: [], bilder, unbekannt: [], eigenesFoto: [] };
   if (nurRezepte && !neueRezepte.length) {
     return { ok: false, fehler: [schonDa.length ? `Diese Rezepte gibt es schon: ${schonDa.join(', ')}.` : 'In "neue_rezepte" steht kein Rezept.'] };
   }
-  return { ok: true, eintraege: eintraege.sort((a, b) => a.datum.localeCompare(b.datum)), neueRezepte, schonDa };
+  return { ok: true, eintraege: eintraege.sort((a, b) => a.datum.localeCompare(b.datum)), neueRezepte, schonDa, bilder };
+}
+
+/**
+ * Bilder für vorhandene Rezepte: {"bilder": [{"titel": "…", "bild": "https://….jpg"}]}
+ * Eigene Fotos werden nie überschrieben.
+ */
+function bilderEinlesen(liste, rezepte) {
+  const nachName = new Map(rezepte.map((r) => [normName(r.titel), r]));
+  const bilder = [];
+  const unbekannt = [];
+  const eigenesFoto = [];
+  const fehler = [];
+  liste.slice(0, 100).forEach((e, i) => {
+    const titel = text120(e?.titel ?? e?.rezept ?? e?.name);
+    if (!titel) { fehler.push(`Bild ${i + 1}: "titel" fehlt.`); return; }
+    const bild = bildLink(e.bild);
+    if (!bild) return; // kein brauchbarer Link: einfach weglassen
+    let r = nachName.get(normName(titel));
+    if (!r) {
+      const aehnlich = rezepte.filter((x) => normName(x.titel).includes(normName(titel)) || normName(titel).includes(normName(x.titel)));
+      if (aehnlich.length === 1) [r] = aehnlich;
+    }
+    if (!r) { unbekannt.push(titel); return; }
+    if ((r.bild ?? '').startsWith('data:')) { eigenesFoto.push(r.titel); return; }
+    if (!bilder.some((b) => b.id === r.id)) bilder.push({ id: r.id, titel: r.titel, bild, vorher: r.bild ?? null });
+  });
+  if (fehler.length) return { ok: false, fehler };
+  if (!bilder.length) {
+    return { ok: false, fehler: [
+      'Kein brauchbarer Bildlink gefunden. Es zählen nur direkte Links auf Bilder (https, endet auf .jpg, .png oder .webp).',
+      unbekannt.length ? `Diese Rezepte gibt es nicht: ${unbekannt.join(', ')}.` : null,
+    ].filter(Boolean) };
+  }
+  return { ok: true, eintraege: [], neueRezepte: [], bilder, unbekannt, eigenesFoto };
 }
 
 export const _intern = { jsonTeil, tagZuIndex, plusTage };

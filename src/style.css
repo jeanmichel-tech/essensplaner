@@ -932,3 +932,4 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .foto-knoepfe .knopf { min-height: 44px; padding: 6px 16px; font-size: 15px; }
 .koch-foto-frage { margin: 14px 0 6px; padding: 14px; border-radius: 20px; background: var(--lagune-hauch); }
 .koch-foto-frage p { margin: 0 0 10px; }
+.bild-zeile .rezept-vorschau { width: 64px; height: 64px; flex: none; }
