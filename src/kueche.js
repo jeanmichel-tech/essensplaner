@@ -6,3 +6,10 @@ export const HAUSHALT_PERSONEN = 2;
 
 /** Für wie viele Personen ein Abend gekocht wird. */
 export const personenFuer = (planEintrag) => (planEintrag?.fuer ? 1 : HAUSHALT_PERSONEN);
+
+// Wie ihr kocht. Steht im Text für Claude, damit Vorschläge dazu passen.
+export const GEWOHNHEITEN = [
+  'Reis kochen wir immer im Thermomix mit dem Reis-Programm aus Cookidoo. Dafür reicht uns die Reismenge.',
+  'Wir haben ein Cookidoo-Abo. Thermomix-Rezepte aus Cookidoo sind willkommen.',
+  'Am liebsten läuft etwas im Thermomix nebenher (Reis, Kartoffeln, Soße), während wir parallel in der Pfanne oder im Ofen arbeiten. Sag gern, was der Thermomix übernehmen kann.',
+];

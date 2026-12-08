@@ -142,6 +142,7 @@ export default function kochModus(el, ctx) {
         h('h3', {}, 'Dafür brauchst du'),
         h('ul', {}, mitMenge.map((z) => h('li', {}, h('strong', {}, skaliereMenge(z.menge, faktor)), ' ', z.name))),
       ) : null,
+      /cookidoo/i.test(text) ? h('a', { class: 'knopf knopf-zweit breit koch-cookidoo', href: 'https://cookidoo.de/', target: '_blank', rel: 'noopener noreferrer' }, 'Cookidoo öffnen') : null,
       zeiten.length ? h('div', { class: 'koch-timer' },
         zeiten.map((t) => knopf([icon('timer', 22), `Timer ${t.text}`], () => starteTimer(`Schritt ${k.schritt}: ${t.text}`, t.minuten, zeichne), 'zweit')),
       ) : null,

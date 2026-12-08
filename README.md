@@ -86,7 +86,7 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 - Nicht innerhalb von 7 Tagen nach dem letzten Essen und nicht zweimal in derselben Woche.
 - Gut bewertete Rezepte kommen häufiger dran (Gewicht = Sterne², unbewertet zählt wie 3 Sterne).
 
-**Mit Claude planen:** Der Knopf kopiert einen Text mit Rezeptnamen, Bewertungen, Log der letzten 30 Tage, Vorrat, euren Küchengeräten (Liste in [`src/kueche.js`](src/kueche.js)) und wer an welchem Abend isst. In Claude einfügen. Claude antwortet mit JSON wie
+**Mit Claude planen:** Der Knopf kopiert einen Text mit Rezeptnamen, Bewertungen, Log der letzten 30 Tage, Vorrat, euren Küchengeräten und Gewohnheiten (Reis im Thermomix, Cookidoo-Abo; beides in [`src/kueche.js`](src/kueche.js)) und wer an welchem Abend isst. Claude schreibt dazu, was der Thermomix nebenher übernehmen kann, und darf neue Ideen getrennt vom JSON nennen. In Claude einfügen. Claude antwortet mit JSON wie
 `{"woche": [{"tag": "Montag", "rezept": "Spaghetti Bolognese"}, {"tag": "Dienstag", "rezept": "frei"}]}`.
 Die Antwort unter „Plan von Claude einfügen“ einfügen. Ein Codeblock oder Text drumherum stört nicht. Bei Fehlern sagt die App genau, welcher Eintrag nicht passt, und übernimmt dann nichts.
 

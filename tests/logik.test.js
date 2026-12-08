@@ -216,6 +216,8 @@ describe('Fisch pro Abend', () => {
       wochenplan: [{ datum: '2026-12-09', fuer: 'Anna', fisch_ok: true }],
     });
     expect(text).toContain('Airfryer');
+    expect(text).toContain('Reis kochen wir immer im Thermomix');
+    expect(text).toContain('Cookidoo');
     expect(text).toContain('Mittwoch 9.12.: nur Anna, Fisch erlaubt');
     expect(text).toContain('Montag 7.12.: zusammen, kein Fisch');
     expect(text).toContain('- Lachs |');

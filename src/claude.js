@@ -2,7 +2,7 @@
 import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './datum.js';
 import { normName, zahlText } from './einkauf.js';
 import { durchschnitt, istFisch } from './regeln.js';
-import { GERAETE, HAUSHALT_PERSONEN } from './kueche.js';
+import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
 
@@ -30,6 +30,9 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('- Nur Rezepte aus der Liste unten verwenden, Namen exakt so schreiben.');
   z.push('');
   z.push(`Unsere Küche: ${GERAETE.join(', ')}.`);
+  for (const g of GEWOHNHEITEN) z.push(`- ${g}`);
+  z.push('');
+  z.push('Zusätzlich zum Plan: Schreib pro Abend kurz, was im Thermomix nebenher laufen kann und was parallel passiert. Wenn dir 1–2 neue Gerichte einfallen (gern aus Cookidoo), nenne sie getrennt unter „Ideen“, aber nicht im JSON.');
   z.push('');
   z.push('Wer isst an welchem Abend:');
   for (const d of wochenTage) z.push(`- ${wochentagName(d)} ${kurzDatum(d)}: ${werIsst(planVon(d))}`);
