@@ -285,6 +285,7 @@ body.ohne-leiste .inhalt { padding-bottom: calc(env(safe-area-inset-bottom) + 12
   font-weight: 700;
 }
 .wer-isst.allein { background: #fff3d9; border-color: var(--mango); color: var(--mango-text); }
+.wer-isst.gesperrt { cursor: default; }
 
 .abend-rezept {
   display: grid;

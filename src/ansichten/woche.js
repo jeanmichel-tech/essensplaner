@@ -68,10 +68,12 @@ export default function woche(el, ctx) {
   }
 
   /** Zusammen ↔ nur ich. Allein darf es Fisch geben, wenn die Person ihn mag. */
-  function werIsstKnopf(datum, plan) {
+  function werIsstKnopf(datum, plan, gesperrt) {
     const name = ich();
     const allein = plan?.fuer;
     const text = allein ? `Nur ${allein}${plan.fisch_ok ? ', Fisch ok' : ''}` : 'Zusammen';
+    // Vergangene Abende sind fest: nur anzeigen, nicht ändern.
+    if (gesperrt) return h('span', { class: `wer-isst gesperrt${allein ? ' allein' : ''}` }, icon('personen', 18), text);
     return h('button', {
       type: 'button',
       class: `wer-isst${allein ? ' allein' : ''}`,
@@ -110,7 +112,7 @@ export default function woche(el, ctx) {
         h('span', { class: 'wochentag' }, wochentagName(datum)),
         h('span', { class: 'datum' }, istHeute ? `heute, ${kurzDatum(datum)}` : kurzDatum(datum)),
       ),
-      werIsstKnopf(datum, plan),
+      werIsstKnopf(datum, plan, vorbei),
       h('div', { class: 'abend-inhalt' },
         rezept
           ? h('button', { type: 'button', class: 'abend-rezept', onclick: () => ctx.navigiere('rezept', rezept.id) },
@@ -123,15 +125,20 @@ export default function woche(el, ctx) {
               istFisch(rezept) ? h('span', { class: `marke marke-fisch${plan.fisch_ok ? '' : ' warnung'}` }, plan.fisch_ok ? 'Fisch' : 'Fisch, isst nicht jeder!') : null,
             ))
           : h('p', { class: 'abend-leer' }, 'Frei'),
-        h('div', { class: 'abend-knoepfe' },
-          rezept
-            ? [
-              knopf('Neu würfeln', () => wuerfeln(datum, [rezept.id]), 'zweit'),
-              !istHeute && !vorbei ? null : knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) }),
-            ]
-            : knopf('Vorschlag', () => wuerfeln(datum), 'primaer'),
-          auswahl(datum, rezept?.id),
-        ),
+        // Vergangene Tage lassen sich nicht mehr umplanen, nur „Gegessen“ nachtragen.
+        vorbei
+          ? (rezept ? h('div', { class: 'abend-knoepfe' },
+            knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) }),
+          ) : null)
+          : h('div', { class: 'abend-knoepfe' },
+            rezept
+              ? [
+                knopf('Neu würfeln', () => wuerfeln(datum, [rezept.id]), 'zweit'),
+                istHeute ? knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) }) : null,
+              ]
+              : knopf('Vorschlag', () => wuerfeln(datum), 'primaer'),
+            auswahl(datum, rezept?.id),
+          ),
       ),
     ));
   }

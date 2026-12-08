@@ -1,5 +1,5 @@
 import { h, knopf, toast } from '../ui.js';
-import { kurzDatum, wocheTage, wochentagName } from '../datum.js';
+import { heute, kurzDatum, wocheTage, wochentagName } from '../datum.js';
 import { planEinlesen } from '../claude.js';
 
 export default function claude(el, ctx) {
@@ -122,9 +122,12 @@ export default function claude(el, ctx) {
     // Erst die neuen Rezepte speichern, der Plan verweist auf sie.
     if (e.neueRezepte.length) await ctx.aendern('rezepte', e.neueRezepte);
     if (e.bilder?.length) await ctx.aendern('rezepte', e.bilder.map((b) => ({ id: b.id, bild: b.bild })));
-    await ctx.aendern('wochenplan', e.eintraege);
+    // Vergangene Abende bleiben, wie sie waren.
+    const offen = e.eintraege.filter((x) => x.datum >= heute());
+    const alt = e.eintraege.length - offen.length;
+    if (offen.length) await ctx.aendern('wochenplan', offen);
     const neu = e.neueRezepte.length;
-    toast(`Plan übernommen: ${e.eintraege.length} Abende${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von Claude“)` : ''}.`, 'ok');
+    toast(`Plan übernommen: ${offen.length} Abende${alt ? ` (${alt} vergangene${alt === 1 ? 'r' : ''} übersprungen)` : ''}${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von Claude“)` : ''}.`, 'ok');
     ctx.navigiere('woche', null, { ersetzen: true });
   }
 
