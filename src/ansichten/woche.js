@@ -135,23 +135,49 @@ export default function woche(el, ctx) {
   }
   el.append(liste);
 
+  const wahl = (ctx.zustand.ui.claude ??= { modus: localStorage.getItem('abendessen_claude_modus') || 'neu', wunsch: '' });
+
   async function kopieren() {
-    const text = exportText({ ...daten, wochenTage: tage, heute: heute() });
+    const text = exportText({ ...daten, wochenTage: tage, heute: heute(), modus: wahl.modus, wunsch: wahl.wunsch });
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
       await navigator.clipboard.writeText(text);
-      toast('Kopiert. Jetzt in Claude einfügen und die Antwort hier wieder einfügen.');
+      toast('Kopiert. In der Claude-App einfügen, Antwort kopieren und hier unter „Antwort von Claude einfügen“ zurückgeben.');
     } catch {
       ctx.navigiere('claude', { modus: 'anzeigen', text });
     }
   }
 
+  const modusKnoepfe = [['neu', 'Vor allem Neues'], ['mix', 'Mischung'], ['bekannt', 'Nur unsere']].map(([wert, text]) => h('button', {
+    type: 'button',
+    class: 'segment-knopf',
+    'aria-pressed': String(wahl.modus === wert),
+    onclick: () => {
+      wahl.modus = wert;
+      localStorage.setItem('abendessen_claude_modus', wert);
+      modusKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(['neu', 'mix', 'bekannt'][i] === wert)));
+    },
+  }, text));
+
   el.append(h('section', { class: 'claude-block' },
     h('h2', {}, 'Mit Claude planen'),
-    h('p', {}, 'Kopiert Rezepte, Bewertungen, Gegessen-Log, Vorrat, eure Küchengeräte und wer an welchem Abend isst. Den Plan, den Claude zurückgibt, fügst du danach hier ein.'),
+    h('p', {}, 'Claude schlägt euch eine abgestimmte Woche vor, gern mit neuen Gerichten, die zu euren Bewertungen, eurer Küche und dem Vorrat passen. Neue Rezepte legt die App beim Einfügen gleich mit an.'),
+    h('div', { class: 'claude-wahl' },
+      h('span', { class: 'claude-label' }, 'Wie viel Neues?'),
+      h('div', { class: 'segment', role: 'group', 'aria-label': 'Wie viel Neues' }, modusKnoepfe),
+      h('label', { class: 'claude-label', for: 'claude-wunsch' }, 'Wünsche für diese Woche (optional)'),
+      h('textarea', {
+        id: 'claude-wunsch',
+        class: 'textfeld',
+        rows: 3,
+        placeholder: 'z. B. Mittwoch was Schnelles, mal wieder asiatisch, Zucchini muss weg',
+        value: wahl.wunsch,
+        oninput: (e) => { wahl.wunsch = e.target.value; },
+      }),
+    ),
     h('div', { class: 'knopf-stapel' },
-      knopf('Mit Claude planen', kopieren, 'primaer'),
-      knopf('Plan von Claude einfügen', () => ctx.navigiere('claude', { modus: 'einfuegen' }), 'zweit'),
+      knopf('Text für Claude kopieren', kopieren, 'primaer'),
+      knopf('Antwort von Claude einfügen', () => ctx.navigiere('claude', { modus: 'einfuegen' }), 'zweit'),
     ),
   ));
 }

@@ -770,3 +770,8 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .koch-cookidoo { margin-top: 18px; text-decoration: none; }
+.claude-wahl { display: grid; gap: 8px; margin-top: 16px; }
+.claude-label { font-weight: 750; color: #fff; }
+.claude-wahl .segment-knopf { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.35); color: #fff; font-size: 15px; }
+.claude-wahl .segment-knopf[aria-pressed='true'] { background: #fff; border-color: #fff; color: var(--lagune-tief); }
+.claude-wahl .textfeld { border-color: transparent; min-height: 0; }

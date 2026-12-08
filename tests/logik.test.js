@@ -231,3 +231,56 @@ describe('Schritt-Überschrift', () => {
     expect(schrittKopf('Zwiebel würfeln. Dann: anbraten').titel).toBeNull();
   });
 });
+
+describe('Neue Rezepte von Claude', () => {
+  const wochenTage = wocheTage('2026-12-07');
+  const bestehend = [r('a', 'Spaghetti Bolognese')];
+  let n = 0;
+  const neueId = () => `neu-${++n}`;
+  const antwort = `Hier eure Woche …
+\`\`\`json
+{"woche": [
+  {"tag": "Montag", "rezept": "Gnocchi-Pfanne mit Spinat"},
+  {"tag": "Dienstag", "rezept": "Spaghetti Bolognese"},
+  {"tag": "Mittwoch", "rezept": "frei"}
+],
+"neue_rezepte": [{
+  "titel": "Gnocchi-Pfanne mit Spinat", "portionen": 2, "dauer_min": "25",
+  "geraete": ["pfanne", "Thermomix", "Wok"], "tags": ["schnell"], "quelle": "Cookidoo: Gnocchi",
+  "zutaten": [{"menge": "500 g", "name": "Gnocchi"}, "200 g Blattspinat"],
+  "schritte": ["1. Gnocchi braten (ca. 8 Min.): …", "Spinat dazu (ca. 2 Min.): …"]
+}, {
+  "titel": "spaghetti bolognese", "zutaten": [{"menge": "1", "name": "x"}], "schritte": ["x"]
+}]}
+\`\`\``;
+
+  it('legt neue Rezepte an und plant sie ein', () => {
+    const e = planEinlesen(antwort, { rezepte: bestehend, wochenTage, neueId });
+    expect(e.ok).toBe(true);
+    expect(e.neueRezepte).toHaveLength(1); // Bolognese gibt es schon
+    const g = e.neueRezepte[0];
+    expect(g).toMatchObject({ id: 'neu-1', titel: 'Gnocchi-Pfanne mit Spinat', dauer_min: 25, geraete: ['Pfanne', 'Thermomix'], quelle: 'Cookidoo: Gnocchi' });
+    expect(g.tags).toEqual(['schnell', 'von Claude']);
+    expect(g.zutaten[1]).toEqual({ menge: '200 g', name: 'Blattspinat' });
+    expect(g.schritte[0]).toBe('Gnocchi braten (ca. 8 Min.): …');
+    expect(e.eintraege).toEqual([
+      { datum: '2026-12-07', rezept_id: 'neu-1' },
+      { datum: '2026-12-08', rezept_id: 'a' },
+      { datum: '2026-12-09', rezept_id: null },
+    ]);
+  });
+  it('meldet kaputte neue Rezepte und unbekannte Namen', () => {
+    const e = planEinlesen('{"woche": [{"tag": "Mo", "rezept": "Curry"}], "neue_rezepte": [{"titel": "Curry", "zutaten": "viel", "schritte": []}]}', { rezepte: [], wochenTage, neueId });
+    expect(e.ok).toBe(false);
+    expect(e.fehler[0]).toMatch(/"zutaten" muss eine Liste sein/);
+    expect(e.fehler[1]).toMatch(/Curry.*gibt es nicht/);
+  });
+  it('Text verlangt Abstimmung der Zutaten, Modus und Wünsche', () => {
+    const t = exportText({ rezepte: [], bewertungen: [], gegessen: [], vorrat: [], wochenplan: [], wochenTage, heute: '2026-12-08', modus: 'mix', wunsch: 'Mittwoch schnell' });
+    expect(t).toContain('aufbrauchen');
+    expect(t).toContain('etwa die Hälfte neue');
+    expect(t).toContain('Unsere Wünsche für diese Woche: Mittwoch schnell');
+    expect(t).toContain('"neue_rezepte"');
+    expect(exportText({ rezepte: [], bewertungen: [], gegessen: [], vorrat: [], wochenplan: [], wochenTage, heute: '2026-12-08', modus: 'bekannt' })).not.toContain('neue_rezepte');
+  });
+});

@@ -30,7 +30,7 @@ export default function claude(el, ctx) {
   });
   const fehlerBox = h('div', { id: 'claude-fehler', class: 'fehler-box', role: 'alert', hidden: true });
 
-  function uebernehmen() {
+  async function uebernehmen() {
     const e = planEinlesen(feld.value, { rezepte: ctx.daten.rezepte, wochenTage: tage, wochenplan: ctx.daten.wochenplan });
     if (!e.ok) {
       fehlerBox.replaceChildren(
@@ -41,14 +41,17 @@ export default function claude(el, ctx) {
       fehlerBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    ctx.aendern('wochenplan', e.eintraege);
-    toast(`Plan übernommen: ${e.eintraege.length} Abende.`, 'ok');
+    // Erst die neuen Rezepte speichern, der Plan verweist auf sie.
+    if (e.neueRezepte.length) await ctx.aendern('rezepte', e.neueRezepte);
+    await ctx.aendern('wochenplan', e.eintraege);
+    const neu = e.neueRezepte.length;
+    toast(`Plan übernommen: ${e.eintraege.length} Abende${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von Claude“)` : ''}.`, 'ok');
     ctx.navigiere('woche', null, { ersetzen: true });
   }
 
   el.append(
     h('h1', {}, 'Plan von Claude einfügen'),
-    h('p', { class: 'hinweis' }, `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])}. Tage, die nicht im Plan stehen, bleiben wie sie sind.`),
+    h('p', { class: 'hinweis' }, `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
     h('label', { class: 'feld' }, h('span', {}, 'Antwort von Claude'), feld),
     fehlerBox,
     h('div', { class: 'knopf-stapel' },
@@ -58,7 +61,7 @@ export default function claude(el, ctx) {
     h('details', { class: 'erklaerung' },
       h('summary', {}, 'Welches Format wird erwartet?'),
       h('pre', {}, '{"woche": [\n  {"tag": "Montag", "rezept": "Spaghetti Bolognese"},\n  {"tag": "Dienstag", "rezept": "frei"}\n]}'),
-      h('p', {}, `„tag“ ist ein Wochentag (${wochentagName(tage[0])} bis ${wochentagName(tage[6])}) oder ein Datum wie ${tage[0]}. „rezept“ muss genau wie ein Rezept heißen, Groß- und Kleinschreibung egal.`),
+      h('p', {}, `„tag“ ist ein Wochentag (${wochentagName(tage[0])} bis ${wochentagName(tage[6])}) oder ein Datum wie ${tage[0]}. „rezept“ muss wie ein vorhandenes Rezept heißen oder wie ein Titel unter „neue_rezepte“. Neue Rezepte werden mit Zutaten und Schritten angelegt.`),
     ),
   );
 }
