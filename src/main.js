@@ -122,7 +122,7 @@ function render() {
     kopf(def),
     db.demoModus ? h('p', { class: 'demo-hinweis' }, 'Demo: Daten bleiben nur auf diesem Gerät.') : null,
     inhalt,
-    def.ohneLeiste ? null : leiste(def.tab ?? zustand.ansicht),
+    def.ohneLeiste ? null : leiste(zustand.param?.modus === 'rezepte' ? 'rezepte' : def.tab ?? zustand.ansicht),
   );
   document.body.classList.toggle('ohne-leiste', !!def.ohneLeiste);
 }

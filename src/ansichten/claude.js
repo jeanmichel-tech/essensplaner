@@ -20,21 +20,61 @@ export default function claude(el, ctx) {
   }
 
   const tage = wocheTage(ctx.zustand.woche);
+  const rezepteModus = modus === 'rezepte';
   const feld = h('textarea', {
     class: 'textfeld gross',
     rows: 10,
-    placeholder: '{"woche": [{"tag": "Montag", "rezept": "…"}, …]}',
+    placeholder: rezepteModus ? 'Antwort von Claude hier einfügen' : '{"woche": [{"tag": "Montag", "rezept": "…"}, …]}',
     spellcheck: 'false',
     autocapitalize: 'off',
     'aria-describedby': 'claude-fehler',
   });
   const fehlerBox = h('div', { id: 'claude-fehler', class: 'fehler-box', role: 'alert', hidden: true });
 
+  const auswahlBox = h('div', { class: 'neu-auswahl', hidden: true });
+
+  /** Nur Rezepte, kein Plan: Vorschau zeigen, auswählen, anlegen. */
+  function rezepteZeigen(e) {
+    const gewaehlt = new Set(e.neueRezepte.map((r) => r.id));
+    const anlegen = knopf('', async () => {
+      const rows = e.neueRezepte.filter((r) => gewaehlt.has(r.id));
+      if (!rows.length) return toast('Bitte mindestens ein Rezept auswählen.');
+      await ctx.aendern('rezepte', rows);
+      toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von Claude“).`, 'ok');
+      ctx.navigiere('rezepte', null, { ersetzen: true });
+    }, 'primaer');
+    const beschrifte = () => { anlegen.textContent = gewaehlt.size === 1 ? '1 Rezept anlegen' : `${gewaehlt.size} Rezepte anlegen`; };
+    beschrifte();
+    auswahlBox.replaceChildren(...[
+      h('h2', {}, 'Welche wollt ihr behalten?'),
+      e.schonDa?.length ? h('p', { class: 'hinweis' }, `Schon vorhanden und übersprungen: ${e.schonDa.join(', ')}.`) : null,
+      h('ul', { class: 'einkauf-liste' }, e.neueRezepte.map((r) => h('li', {},
+        h('label', { class: 'einkauf-zeile' },
+          h('input', { type: 'checkbox', checked: true, onchange: (ev) => { if (ev.target.checked) gewaehlt.add(r.id); else gewaehlt.delete(r.id); beschrifte(); } }),
+          h('span', { class: 'einkauf-text' },
+            h('span', { class: 'einkauf-name' }, r.titel),
+            h('span', { class: 'einkauf-detail' }, [
+              r.dauer_min ? `${r.dauer_min} min` : null,
+              `${r.zutaten.length} ${r.zutaten.length === 1 ? 'Zutat' : 'Zutaten'}, ${r.schritte.length} ${r.schritte.length === 1 ? 'Schritt' : 'Schritte'}`,
+              r.geraete.join(', ') || null,
+              r.tags.filter((t) => t !== 'von Claude').join(', ') || null,
+            ].filter(Boolean).join(' · ')),
+          ),
+        )))),
+      h('div', { class: 'knopf-stapel' }, anlegen),
+    ].filter(Boolean));
+    auswahlBox.hidden = false;
+    fehlerBox.hidden = true;
+    auswahlBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function uebernehmen() {
     const e = planEinlesen(feld.value, { rezepte: ctx.daten.rezepte, wochenTage: tage, wochenplan: ctx.daten.wochenplan });
+    if (e.ok && !e.eintraege.length) return rezepteZeigen(e);
     if (!e.ok) {
+      auswahlBox.hidden = true;
       fehlerBox.replaceChildren(
-        h('strong', {}, 'Plan nicht übernommen'),
+        h('strong', {}, rezepteModus ? 'Nicht übernommen' : 'Plan nicht übernommen'),
         h('ul', {}, e.fehler.map((f) => h('li', {}, f))),
       );
       fehlerBox.hidden = false;
@@ -50,15 +90,18 @@ export default function claude(el, ctx) {
   }
 
   el.append(
-    h('h1', {}, 'Plan von Claude einfügen'),
-    h('p', { class: 'hinweis' }, `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
+    h('h1', {}, rezepteModus ? 'Neue Rezepte einfügen' : 'Plan von Claude einfügen'),
+    h('p', { class: 'hinweis' }, rezepteModus
+      ? 'Füg die ganze Antwort von Claude ein. Danach wählst du aus, welche Rezepte angelegt werden.'
+      : `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
     h('label', { class: 'feld' }, h('span', {}, 'Antwort von Claude'), feld),
     fehlerBox,
     h('div', { class: 'knopf-stapel' },
-      knopf('Plan übernehmen', uebernehmen, 'primaer'),
+      knopf(rezepteModus ? 'Rezepte ansehen' : 'Plan übernehmen', uebernehmen, 'primaer'),
       knopf('Abbrechen', () => history.back(), 'zweit'),
     ),
-    h('details', { class: 'erklaerung' },
+    auswahlBox,
+    rezepteModus ? null : h('details', { class: 'erklaerung' },
       h('summary', {}, 'Welches Format wird erwartet?'),
       h('pre', {}, '{"woche": [\n  {"tag": "Montag", "rezept": "Spaghetti Bolognese"},\n  {"tag": "Dienstag", "rezept": "frei"}\n]}'),
       h('p', {}, `„tag“ ist ein Wochentag (${wochentagName(tage[0])} bis ${wochentagName(tage[6])}) oder ein Datum wie ${tage[0]}. „rezept“ muss wie ein vorhandenes Rezept heißen oder wie ein Titel unter „neue_rezepte“. Neue Rezepte werden mit Zutaten und Schritten angelegt.`),

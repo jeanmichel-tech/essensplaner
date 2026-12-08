@@ -775,3 +775,5 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .claude-wahl .segment-knopf { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.35); color: #fff; font-size: 15px; }
 .claude-wahl .segment-knopf[aria-pressed='true'] { background: #fff; border-color: #fff; color: var(--lagune-tief); }
 .claude-wahl .textfeld { border-color: transparent; min-height: 0; }
+.neu-auswahl { margin-top: 28px; }
+.claude-block.oben { margin: 0 0 22px; }

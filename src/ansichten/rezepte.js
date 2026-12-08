@@ -1,4 +1,5 @@
-import { h, icon, knopf, sterne, sichererLink, ich, personWahl, personenWahl, toast } from '../ui.js';
+import { h, icon, knopf, sterne, sichererLink, ich, ichFisch, personWahl, personenWahl, toast } from '../ui.js';
+import { sammelText } from '../claude.js';
 import { normName, skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile } from '../kochen.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
@@ -47,7 +48,10 @@ export function rezeptListe(el, ctx) {
     }
   }
 
+  const wenige = daten.rezepte.length < 10;
+  const block = claudeSammeln(ctx);
   el.append(
+    wenige ? block : null,
     knopf([icon('neu', 22), 'Neues Rezept'], () => ctx.navigiere('rezept-form', null), 'primaer', { class: 'knopf knopf-primaer breit' }),
     h('div', { class: 'suche-leiste' }, h('input', {
       type: 'search',
@@ -65,8 +69,51 @@ export function rezeptListe(el, ctx) {
         onclick: () => { zustand.ui.rezeptTag = t; ctx.render(); },
       }, t ?? 'Alle'))) : null,
     liste,
+    wenige ? null : block,
   );
   zeichne();
+}
+
+/** Claude erstellt komplett neue Rezepte für die Sammlung. */
+function claudeSammeln(ctx) {
+  const wahl = (ctx.zustand.ui.sammeln ??= { anzahl: 8, wunsch: '' });
+  const anzahlen = [5, 8, 12];
+  const knoepfe = anzahlen.map((n) => h('button', {
+    type: 'button',
+    class: 'segment-knopf',
+    'aria-pressed': String(wahl.anzahl === n),
+    onclick: () => { wahl.anzahl = n; knoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(anzahlen[i] === n))); },
+  }, `${n} Rezepte`));
+
+  async function kopieren() {
+    const text = sammelText({ ...ctx.daten, anzahl: wahl.anzahl, wunsch: wahl.wunsch, fischName: ichFisch() ? ich() || null : null });
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
+      await navigator.clipboard.writeText(text);
+      toast('Kopiert. In der Claude-App einfügen, Antwort kopieren und hier unter „Antwort einfügen“ zurückgeben.');
+    } catch {
+      ctx.navigiere('claude', { modus: 'anzeigen', text });
+    }
+  }
+
+  return h('section', { class: 'claude-block oben' },
+    h('h2', {}, 'Neue Rezepte mit Claude'),
+    h('p', {}, 'Claude erstellt komplette Rezepte mit Mengen und Schritten, passend zu eurer Küche, dem Thermomix und euren Bewertungen. Ihr sucht aus, was in die Sammlung kommt.'),
+    h('div', { class: 'claude-wahl' },
+      h('span', { class: 'claude-label' }, 'Wie viele?'),
+      h('div', { class: 'segment', role: 'group', 'aria-label': 'Wie viele Rezepte' }, knoepfe),
+      h('label', { class: 'claude-label', for: 'sammel-wunsch' }, 'Worauf habt ihr Lust? (optional)'),
+      h('textarea', {
+        id: 'sammel-wunsch', class: 'textfeld', rows: 3, value: wahl.wunsch,
+        placeholder: 'z. B. Thermomix-Klassiker, schnelle Feierabendküche, Ofengerichte, mal was Indisches',
+        oninput: (e) => { wahl.wunsch = e.target.value; },
+      }),
+    ),
+    h('div', { class: 'knopf-stapel' },
+      knopf('Text für Claude kopieren', kopieren, 'primaer'),
+      knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte' }), 'zweit'),
+    ),
+  );
 }
 
 // ── Detail ─────────────────────────────────────────────────

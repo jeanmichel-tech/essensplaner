@@ -12,6 +12,69 @@ function werIsst(eintrag) {
   return `nur ${eintrag.fuer}, ${eintrag.fisch_ok ? 'Fisch erlaubt' : 'kein Fisch'}`;
 }
 
+/** So soll Claude neue Rezepte schreiben, damit die App sie übernehmen kann. */
+function rezeptRegeln() {
+  return [
+    'So schreibst du neue Rezepte (die App übernimmt sie direkt):',
+    `- Mengen für ${HAUSHALT_PERSONEN} Personen. Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stückzahl).`,
+    '- Jeder Schritt beginnt mit einer kurzen Überschrift und Zeit, z. B. „Reis im Thermomix (ca. 20 Min.): …“. Zeiten als „12 Min.“ schreiben, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.',
+    '- Thermomix-Schritte mit Zeit, Temperatur und Stufe oder mit dem Cookidoo-Programm. Sag im Schritt, was nebenher läuft und was wir parallel in Pfanne oder Ofen machen.',
+    '- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.',
+    `- Bei "geraete" nur: ${GERAETE.join(', ')}.`,
+    '- Sinnvolle "tags", z. B. schnell, vegetarisch, asiatisch, italienisch, Ofen, Thermomix, Meal-Prep, Fisch.',
+    '',
+  ];
+}
+
+/** Eine Zeile pro Rezept: Name | Dauer | Geräte | Tags | Bewertung */
+function rezeptZeile(r, bewertungen) {
+  const schnitt = durchschnitt(bewertungen, r.id);
+  const einzel = bewertungen
+    .filter((b) => b.rezept_id === r.id)
+    .map((b) => `${b.person}: ${b.sterne}${b.notiz ? ` „${b.notiz.replace(/\s+/g, ' ').trim()}“` : ''}`);
+  return [
+    `- ${r.titel}`,
+    r.dauer_min ? `${r.dauer_min} min` : '–',
+    r.geraete?.length ? r.geraete.join(', ') : '–',
+    [...(r.tags ?? []), ...(istFisch(r) && !(r.tags ?? []).some((t) => normName(t) === 'fisch') ? ['Fisch'] : [])].join(', ') || '–',
+    schnitt == null ? 'unbewertet' : `${zahlText(schnitt)} Sterne (${einzel.join('; ')})`,
+  ].join(' | ');
+}
+
+/**
+ * Text, mit dem Claude neue Rezepte für unsere Sammlung erstellt (ohne Wochenplan).
+ * @param fischName Name der Person auf diesem Handy, wenn sie Fisch isst
+ */
+export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fischName = null }) {
+  const z = [];
+  z.push(`Hallo Claude, wir bauen uns eine Rezeptsammlung für unser Abendessen auf. Bitte erstelle uns ${anzahl} neue Rezepte, die es bei uns noch nicht gibt. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
+  z.push('');
+  z.push('Was wir wollen:');
+  z.push('- Alltagstaugliche Abendessen, abwechslungsreich (verschiedene Küchen, mal vegetarisch, mal mit Fleisch), die meisten in 20 bis 40 Minuten.');
+  z.push('- Lieber Gerichte, deren frische Zutaten sich auch in anderen Rezepten der Sammlung verwenden lassen, damit beim Einkaufen nichts schlecht wird.');
+  z.push(fischName
+    ? `- Einer von uns isst nichts aus dem Meer. Ich (${fischName}) esse Fisch: Höchstens 1–2 Fisch-Rezepte für Abende, an denen ich allein esse, mit Tag „Fisch“. Alle anderen ohne Fisch und Meeresfrüchte.`
+    : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  if (rezepte.length) z.push('- Orientier dich an dem, was wir gut bewertet haben und was in den Notizen steht. Keine Rezepte, die es unten schon gibt.');
+  if (wunsch.trim()) z.push(`- Unsere Wünsche: ${wunsch.trim().replace(/\s+/g, ' ')}`);
+  z.push('');
+  z.push(`Unsere Küche: ${GERAETE.join(', ')}.`);
+  for (const g of GEWOHNHEITEN) z.push(`- ${g}`);
+  z.push('');
+  z.push(...rezeptRegeln());
+  z.push('Ablauf:');
+  z.push('1. Stell die Rezepte zuerst kurz vor: pro Rezept Name, ein Satz dazu, Dauer, ob Thermomix.');
+  z.push('2. Danach das JSON in einem Codeblock. Wenn ich etwas tauschen möchte, gib danach immer das komplette JSON neu aus.');
+  z.push('');
+  z.push('JSON:');
+  z.push(JSON.stringify({ neue_rezepte: [BEISPIEL_NEU] }, null, 1));
+  z.push('');
+  z.push('Diese Rezepte haben wir schon (Name | Dauer | Geräte | Tags | Bewertung):');
+  if (!rezepte.length) z.push('- noch keine, wir fangen gerade an');
+  for (const r of [...rezepte].sort((a, b) => a.titel.localeCompare(b.titel, 'de'))) z.push(rezeptZeile(r, bewertungen));
+  return z.join('\n');
+}
+
 /** Wie viel Neues Claude vorschlagen soll */
 export const MODI = {
   neu: 'Vor allem neue Gerichte: mindestens 4 Abende mit neuen Rezepten, die übrigen gern mit gut bewerteten aus unserer Liste.',
@@ -58,13 +121,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   for (const d of wochenTage) z.push(`- ${wochentagName(d)} ${kurzDatum(d)}: ${werIsst(planVon(d))}`);
   z.push('');
   if (!nurBekannt) {
-    z.push('So schreibst du neue Rezepte (die App übernimmt sie direkt):');
-    z.push(`- Mengen für ${HAUSHALT_PERSONEN} Personen. Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stückzahl).`);
-    z.push('- Jeder Schritt beginnt mit einer kurzen Überschrift und Zeit, z. B. „Reis im Thermomix (ca. 20 Min.): …“. Zeiten als „12 Min.“ schreiben, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.');
-    z.push('- Thermomix-Schritte mit Zeit, Temperatur und Stufe oder mit dem Cookidoo-Programm. Sag im Schritt, was nebenher läuft und was wir parallel in Pfanne oder Ofen machen.');
-    z.push('- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.');
-    z.push(`- Bei "geraete" nur: ${GERAETE.join(', ')}.`);
-    z.push('');
+    z.push(...rezeptRegeln());
   }
   z.push('Ablauf:');
   z.push('1. Stell die Woche zuerst kurz vor: pro Abend das Gericht, ein Satz warum es passt, Dauer und was der Thermomix übernimmt. Sag danach in zwei, drei Sätzen, welche Zutaten sich die Gerichte teilen, damit nichts übrig bleibt.');
@@ -81,19 +138,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('Unsere Rezepte (Name | Dauer | Geräte | Tags | Bewertung):');
   const erlaubt = rezepte.filter((r) => fischTage.length || !istFisch(r)).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
   if (!erlaubt.length) z.push('- (noch keine Rezepte)');
-  for (const r of erlaubt) {
-    const schnitt = durchschnitt(bewertungen, r.id);
-    const einzel = bewertungen
-      .filter((b) => b.rezept_id === r.id)
-      .map((b) => `${b.person}: ${b.sterne}${b.notiz ? ` „${b.notiz.replace(/\s+/g, ' ').trim()}“` : ''}`);
-    z.push([
-      `- ${r.titel}`,
-      r.dauer_min ? `${r.dauer_min} min` : '–',
-      r.geraete?.length ? r.geraete.join(', ') : '–',
-      [...(r.tags ?? []), ...(istFisch(r) && !(r.tags ?? []).some((t) => normName(t) === 'fisch') ? ['Fisch'] : [])].join(', ') || '–',
-      schnitt == null ? 'unbewertet' : `${zahlText(schnitt)} Sterne (${einzel.join('; ')})`,
-    ].join(' | '));
-  }
+  for (const r of erlaubt) z.push(rezeptZeile(r, bewertungen));
   z.push('');
 
   z.push(`Gegessen (letzte ${LOG_TAGE} Tage):`);
@@ -203,20 +248,23 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   } catch (e) {
     return { ok: false, fehler: [`Das ist kein gültiges JSON (${e.message}).`, `Erwartet wird zum Beispiel: ${BEISPIEL}`] };
   }
+  const nurRezepte = daten && typeof daten === 'object' && daten.woche == null && Array.isArray(daten.neue_rezepte);
+  if (nurRezepte) daten.woche = [];
   if (!daten || typeof daten !== 'object' || !Array.isArray(daten.woche)) {
-    return { ok: false, fehler: ['Im JSON fehlt die Liste "woche".', `Erwartet wird zum Beispiel: ${BEISPIEL}`] };
+    return { ok: false, fehler: ['Im JSON fehlt die Liste "woche" (oder "neue_rezepte").', `Erwartet wird zum Beispiel: ${BEISPIEL}`] };
   }
-  if (!daten.woche.length) return { ok: false, fehler: ['Die Liste "woche" ist leer.'] };
+  if (!daten.woche.length && !nurRezepte) return { ok: false, fehler: ['Die Liste "woche" ist leer.'] };
 
   const fehler = [];
   const nachName = new Map(rezepte.map((r) => [normName(r.titel), r]));
   const neueRezepte = [];
+  const schonDa = [];
   if (daten.neue_rezepte != null && !Array.isArray(daten.neue_rezepte)) fehler.push('"neue_rezepte" muss eine Liste sein.');
   (Array.isArray(daten.neue_rezepte) ? daten.neue_rezepte : []).slice(0, 14).forEach((e, i) => {
     const { rezept, fehler: f } = neuesRezept(e, `Neues Rezept ${i + 1}`);
     if (f) { fehler.push(f); return; }
     const key = normName(rezept.titel);
-    if (nachName.has(key)) return; // gibt es schon: das bestehende nehmen
+    if (nachName.has(key)) { schonDa.push(nachName.get(key).titel); return; } // gibt es schon: das bestehende nehmen
     const neu = { id: neueId(), ...rezept };
     nachName.set(key, neu);
     neueRezepte.push(neu);
@@ -259,7 +307,10 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   });
 
   if (fehler.length) return { ok: false, fehler };
-  return { ok: true, eintraege: eintraege.sort((a, b) => a.datum.localeCompare(b.datum)), neueRezepte };
+  if (nurRezepte && !neueRezepte.length) {
+    return { ok: false, fehler: [schonDa.length ? `Diese Rezepte gibt es schon: ${schonDa.join(', ')}.` : 'In "neue_rezepte" steht kein Rezept.'] };
+  }
+  return { ok: true, eintraege: eintraege.sort((a, b) => a.datum.localeCompare(b.datum)), neueRezepte, schonDa };
 }
 
 export const _intern = { jsonTeil, tagZuIndex, plusTage };

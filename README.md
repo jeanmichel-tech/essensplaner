@@ -86,6 +86,11 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 - Nicht innerhalb von 7 Tagen nach dem letzten Essen und nicht zweimal in derselben Woche.
 - Gut bewertete Rezepte kommen häufiger dran (Gewicht = Sterne², unbewertet zählt wie 3 Sterne).
 
+**Neue Rezepte mit Claude** (im Tab „Rezepte“, solange ihr unter 10 Rezepte habt oben, sonst unten):
+1. Anzahl wählen (5, 8 oder 12), optional sagen, worauf ihr Lust habt.
+2. „Text für Claude kopieren“ → in der Claude-App einfügen. Claude stellt die Rezepte kurz vor und gibt sie dann als JSON aus. Tauschen geht im Chat.
+3. Ganze Antwort kopieren → „Antwort einfügen“ → „Rezepte ansehen“ → abhaken, was ihr behalten wollt → anlegen.
+
 **Mit Claude planen** (unten auf „Woche“):
 1. Wählen, wie viel Neues ihr wollt („Vor allem Neues“, „Mischung“, „Nur unsere“), optional Wünsche eintippen.
 2. „Text für Claude kopieren“ → in der Claude-App auf dem Handy in einen neuen Chat einfügen.

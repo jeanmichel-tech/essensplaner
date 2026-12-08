@@ -284,3 +284,30 @@ describe('Neue Rezepte von Claude', () => {
     expect(exportText({ rezepte: [], bewertungen: [], gegessen: [], vorrat: [], wochenplan: [], wochenTage, heute: '2026-12-08', modus: 'bekannt' })).not.toContain('neue_rezepte');
   });
 });
+
+import { sammelText } from '../src/claude.js';
+describe('Rezeptsammlung mit Claude', () => {
+  const wochenTage = wocheTage('2026-12-07');
+  it('Text bittet um neue Rezepte, ohne Wochenplan', () => {
+    const t = sammelText({ rezepte: [r('a', 'Spaghetti Bolognese')], bewertungen: [], anzahl: 5, wunsch: 'Ofengerichte' });
+    expect(t).toContain('erstelle uns 5 neue Rezepte');
+    expect(t).toContain('Unsere Wünsche: Ofengerichte');
+    expect(t).toContain('- Spaghetti Bolognese |');
+    expect(t).toContain('Kein Fisch');
+    expect(t).not.toContain('"woche"');
+    expect(sammelText({ rezepte: [], bewertungen: [], fischName: 'Anna' })).toContain('Ich (Anna) esse Fisch');
+  });
+  it('nimmt eine Antwort nur mit neuen Rezepten an', () => {
+    const json = '{"neue_rezepte": [{"titel": "Curry", "zutaten": ["400 ml Kokosmilch"], "schritte": ["Kochen (ca. 20 Min.): …"]}, {"titel": "Spaghetti Bolognese", "zutaten": ["x"], "schritte": ["x"]}]}';
+    const e = planEinlesen(json, { rezepte: [r('a', 'Spaghetti Bolognese')], wochenTage, neueId: () => 'n1' });
+    expect(e.ok).toBe(true);
+    expect(e.eintraege).toEqual([]);
+    expect(e.neueRezepte.map((x) => x.titel)).toEqual(['Curry']);
+    expect(e.schonDa).toEqual(['Spaghetti Bolognese']);
+  });
+  it('meldet, wenn alle schon da sind', () => {
+    const e = planEinlesen('{"neue_rezepte": [{"titel": "Spaghetti Bolognese", "zutaten": ["x"], "schritte": ["x"]}]}', { rezepte: [r('a', 'Spaghetti Bolognese')], wochenTage });
+    expect(e.ok).toBe(false);
+    expect(e.fehler[0]).toMatch(/gibt es schon/);
+  });
+});
