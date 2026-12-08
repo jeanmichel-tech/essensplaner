@@ -2,6 +2,7 @@
 import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './datum.js';
 import { normName, zahlText, zeileZuZutat } from './einkauf.js';
 import { durchschnitt, istFisch } from './regeln.js';
+import { KUECHEN } from './ordnung.js';
 import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
@@ -21,7 +22,7 @@ function rezeptRegeln() {
     '- Thermomix-Schritte mit Zeit, Temperatur und Stufe oder mit dem Cookidoo-Programm. Sag im Schritt, was nebenher läuft und was wir parallel in Pfanne oder Ofen machen.',
     '- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.',
     `- Bei "geraete" nur: ${GERAETE.join(', ')}.`,
-    '- Sinnvolle "tags", z. B. schnell, vegetarisch, asiatisch, italienisch, Ofen, Thermomix, Meal-Prep, Fisch.',
+    `- Bei "tags" immer zuerst genau eine Küche: ${KUECHEN.map((k) => k.tags[0]).join(', ')}. Danach weitere sinnvolle Tags, z. B. schnell, vegetarisch, Ofen, Thermomix, Meal-Prep, Fisch.`,
     '',
   ];
 }

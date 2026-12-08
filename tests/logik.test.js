@@ -321,3 +321,26 @@ describe('Fisch-Einstellung', () => {
     expect(istFisch({ zutaten: [{ name: 'Fischsauce' }] })).toBe(false);
   });
 });
+
+describe('Ordnung', async () => {
+  const { kuecheVon, setzeKuecheTags, abteilungVon, nichtKaufen } = await import('../src/ordnung.js');
+  it('ordnet Rezepte einer Küche zu', () => {
+    expect(kuecheVon({ titel: 'Asia-Nudeln mit Gemüse', tags: ['Cookidoo'] })).toBe('Asiatisch');
+    expect(kuecheVon({ titel: 'Orientalische Möhren-Kokos-Suppe', tags: ['asiatisch', 'Suppe'] })).toBe('Suppen & Eintöpfe');
+    expect(kuecheVon({ titel: 'Paprika-Puten-Gulasch', tags: [] })).toBe('Deutsch & Hausmannskost');
+    expect(kuecheVon({ titel: 'Baguette Hawaii', tags: [] })).toBe('Sonstiges');
+    expect(kuecheVon({ titel: 'Gulasch', tags: ['indisch'] })).toBe('Indisch');
+    expect(setzeKuecheTags(['asiatisch', 'schnell'], 'Italienisch')).toEqual(['italienisch', 'schnell']);
+    expect(setzeKuecheTags(['asiatisch', 'schnell'], null)).toEqual(['schnell']);
+  });
+  it('sortiert Zutaten in Abteilungen', () => {
+    expect(abteilungVon('Erbsen, TK')).toBe('Tiefkühl');
+    expect(abteilungVon('Paprika edelsüß')).toBe('Gewürze, Öl & Soßen');
+    expect(abteilungVon('rote Paprika')).toBe('Obst & Gemüse');
+    expect(abteilungVon('Gewürzgurken')).toBe('Dosen & Gläser');
+    expect(abteilungVon('Sesamöl')).toBe('Gewürze, Öl & Soßen');
+    expect(abteilungVon('Eisbergsalat')).toBe('Obst & Gemüse');
+    expect(abteilungVon('Eier')).toBe('Kühlregal');
+    expect(nichtKaufen('Wasser')).toBe(true);
+  });
+});

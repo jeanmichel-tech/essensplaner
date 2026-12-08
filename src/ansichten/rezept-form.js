@@ -2,6 +2,7 @@ import { h, knopf, toast, GERAETE } from '../ui.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { fischErkannt } from '../regeln.js';
+import { KUECHEN, kuecheGewaehlt, kuecheVon, setzeKuecheTags } from '../ordnung.js';
 
 export default function rezeptForm(el, ctx) {
   const { daten } = ctx;
@@ -34,8 +35,24 @@ export default function rezeptForm(el, ctx) {
     onclick: () => {
       const liste = tags.value.split(',').map((x) => x.trim()).filter(Boolean);
       if (!liste.some((x) => normName(x) === normName(t))) tags.value = [...liste, t].join(', ');
+      markiereKueche();
     },
   }, `+ ${t}`))) : null;
+
+  // Küche: wird als Tag gespeichert, ohne Wahl rät die App aus dem Titel
+  const tagListe = () => tags.value.split(',').map((x) => x.trim()).filter(Boolean);
+  const kuecheHinweis = h('p', { class: 'feld-hinweis' });
+  const kuecheNamen = [null, ...KUECHEN.map((k) => k.name)];
+  const kuecheKnoepfe = kuecheNamen.map((name) => h('button', {
+    type: 'button', class: 'chip',
+    onclick: () => { tags.value = setzeKuecheTags(tagListe(), name).join(', '); markiereKueche(); },
+  }, name ?? 'Automatisch'));
+  function markiereKueche() {
+    const gewaehlt = kuecheGewaehlt({ tags: tagListe() });
+    kuecheKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(kuecheNamen[i] === gewaehlt)));
+    kuecheHinweis.textContent = gewaehlt ? '' : `Die App ordnet es gerade ein unter: ${kuecheVon({ titel: titel.value, tags: tagListe() })}.`;
+  }
+  markiereKueche();
 
   // Fisch: null = automatisch aus den Zutaten, true/false = selbst festgelegt
   let fisch = typeof vorher?.fisch === 'boolean' ? vorher.fisch : null;
@@ -94,13 +111,18 @@ export default function rezeptForm(el, ctx) {
 
   el.append(
     h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
-    h('form', { class: 'formular', oninput: markiereFisch, onsubmit: (e) => { e.preventDefault(); speichern(); } },
+    h('form', { class: 'formular', oninput: () => { markiereFisch(); markiereKueche(); }, onsubmit: (e) => { e.preventDefault(); speichern(); } },
       h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
       h('div', { class: 'zwei-felder' },
         h('label', { class: 'feld' }, h('span', {}, 'Dauer in Minuten'), dauer),
         h('label', { class: 'feld' }, h('span', {}, 'Für Personen'), portionen),
       ),
       h('div', { class: 'feld' }, h('span', {}, 'Geräte'), geraete),
+      h('div', { class: 'feld' },
+        h('span', {}, 'Küche'),
+        h('div', { class: 'chips', role: 'group', 'aria-label': 'Küche' }, kuecheKnoepfe),
+        kuecheHinweis,
+      ),
       h('label', { class: 'feld' }, h('span', {}, 'Tags, mit Komma getrennt'), tags), tagVorschlaege,
       h('div', { class: 'feld' },
         h('span', {}, 'Zutaten'),

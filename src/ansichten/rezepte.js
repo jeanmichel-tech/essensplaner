@@ -4,6 +4,7 @@ import { normName, skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile } from '../kochen.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { durchschnitt, istFisch } from '../regeln.js';
+import { nachKueche } from '../ordnung.js';
 import { heute, kurzDatum, tageZwischen } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
 
@@ -13,69 +14,106 @@ export function rezeptListe(el, ctx) {
   const { daten, zustand } = ctx;
   zustand.ui.rezeptSuche ??= '';
   zustand.ui.rezeptTag ??= null;
+  zustand.ui.offeneOrdner ??= [];
 
   const alleTags = [...new Set(daten.rezepte.flatMap((r) => r.tags ?? []))].sort((a, b) => a.localeCompare(b, 'de'));
   const zuletzt = (id) => daten.gegessen.filter((g) => g.rezept_id === id).map((g) => g.datum).sort().at(-1);
+  const nachTitel = (a, b) => a.titel.localeCompare(b.titel, 'de');
 
-  const liste = h('ul', { class: 'rezept-liste' });
+  const eintrag = (r) => {
+    const schnitt = durchschnitt(daten.bewertungen, r.id);
+    const z = zuletzt(r.id);
+    const info = [
+      r.dauer_min ? `${r.dauer_min} min` : null,
+      z ? `zuletzt ${tageZwischen(z, heute()) === 0 ? 'heute' : `am ${kurzDatum(z)}`}` : 'noch nie gegessen',
+    ].filter(Boolean).join(', ');
+    return h('li', {},
+      h('button', { type: 'button', class: 'rezept-eintrag', onclick: () => ctx.navigiere('rezept', r.id) },
+        h('span', { class: 'rezept-eintrag-titel' }, r.titel),
+        h('span', { class: 'rezept-eintrag-info' }, info),
+        h('span', { class: 'rezept-eintrag-fuss' },
+          schnitt != null ? h('span', { class: 'sterne' }, sterne(schnitt)) : null,
+          istFisch(r) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
+        ),
+      ));
+  };
+
+  const ordner = (name, rezepte) => {
+    const offen = zustand.ui.offeneOrdner.includes(name);
+    return h('details', {
+      class: 'ordner',
+      open: offen,
+      ontoggle: (e) => {
+        const liste = zustand.ui.offeneOrdner.filter((n) => n !== name);
+        zustand.ui.offeneOrdner = e.currentTarget.open ? [...liste, name] : liste;
+      },
+    },
+      h('summary', { class: 'ordner-kopf' },
+        h('span', { class: 'ordner-name' }, name),
+        h('span', { class: 'ordner-zahl' }, String(rezepte.length)),
+      ),
+      h('ul', { class: 'rezept-liste' }, rezepte.map(eintrag)),
+    );
+  };
+
+  const bereich = h('div', { class: 'ordner-liste' });
   function zeichne() {
     const s = normName(zustand.ui.rezeptSuche);
+    const gefiltert = !!s || !!zustand.ui.rezeptTag;
     const treffer = daten.rezepte
       .filter((r) => !zustand.ui.rezeptTag || (r.tags ?? []).includes(zustand.ui.rezeptTag))
       .filter((r) => !s || normName(r.titel).includes(s) || (r.zutaten ?? []).some((z) => normName(z.name).includes(s)))
-      .sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
-    liste.replaceChildren(...treffer.map((r) => {
-      const schnitt = durchschnitt(daten.bewertungen, r.id);
-      const z = zuletzt(r.id);
-      const info = [
-        r.dauer_min ? `${r.dauer_min} min` : null,
-        z ? `zuletzt ${tageZwischen(z, heute()) === 0 ? 'heute' : `am ${kurzDatum(z)}`}` : 'noch nie gegessen',
-      ].filter(Boolean).join(', ');
-      return h('li', {},
-        h('button', { type: 'button', class: 'rezept-eintrag', onclick: () => ctx.navigiere('rezept', r.id) },
-          h('span', { class: 'rezept-eintrag-titel' }, r.titel),
-          h('span', { class: 'rezept-eintrag-info' }, info),
-          h('span', { class: 'rezept-eintrag-fuss' },
-            schnitt != null ? h('span', { class: 'sterne' }, sterne(schnitt)) : null,
-            istFisch(r) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
-          ),
-        ));
-    }));
+      .sort(nachTitel);
     if (!treffer.length) {
-      liste.append(h('li', { class: 'leer-zustand' }, daten.rezepte.length
+      bereich.replaceChildren(h('p', { class: 'leer-zustand' }, daten.rezepte.length
         ? 'Kein Rezept passt zur Suche.'
         : 'Noch keine Rezepte. Lege das erste an. Titel und Zutaten reichen für den Anfang.'));
+      return;
     }
+    // Bei Suche oder Filter: Treffer direkt zeigen, sonst nach Küche in Ordnern
+    if (gefiltert) {
+      bereich.replaceChildren(
+        h('p', { class: 'zaehler' }, treffer.length === 1 ? '1 Rezept gefunden' : `${treffer.length} Rezepte gefunden`),
+        h('ul', { class: 'rezept-liste' }, treffer.map(eintrag)),
+      );
+      return;
+    }
+    bereich.replaceChildren(...nachKueche(treffer).map((g) => ordner(g.name, g.rezepte)));
   }
 
+  const tagFilter = alleTags.length ? h('details', { class: 'filter-klappe', open: !!zustand.ui.rezeptTag },
+    h('summary', {}, zustand.ui.rezeptTag ? `Filter: ${zustand.ui.rezeptTag}` : 'Nach Tag filtern'),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Nach Tag filtern' },
+      [null, ...alleTags].map((t) => h('button', {
+        type: 'button',
+        class: 'chip',
+        'aria-pressed': String(zustand.ui.rezeptTag === t),
+        onclick: () => { zustand.ui.rezeptTag = t; ctx.render(); },
+      }, t ?? 'Alle'))),
+  ) : null;
+
   const wenige = daten.rezepte.length < 10;
-  const block = claudeSammeln(ctx);
+  const block = claudeSammeln(ctx, !wenige);
   el.append(
     wenige ? block : null,
     knopf([icon('neu', 22), 'Neues Rezept'], () => ctx.navigiere('rezept-form', null), 'primaer', { class: 'knopf knopf-primaer breit' }),
     h('div', { class: 'suche-leiste' }, h('input', {
       type: 'search',
       class: 'eingabe',
-      placeholder: 'Rezept oder Zutat suchen',
+      placeholder: `${daten.rezepte.length} Rezepte durchsuchen`,
       'aria-label': 'Rezepte durchsuchen',
       value: zustand.ui.rezeptSuche,
       oninput: (e) => { zustand.ui.rezeptSuche = e.target.value; zeichne(); },
     })),
-    alleTags.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Nach Tag filtern' },
-      [null, ...alleTags].map((t) => h('button', {
-        type: 'button',
-        class: 'chip',
-        'aria-pressed': String(zustand.ui.rezeptTag === t),
-        onclick: () => { zustand.ui.rezeptTag = t; ctx.render(); },
-      }, t ?? 'Alle'))) : null,
-    liste,
+    tagFilter,
+    bereich,
     wenige ? null : block,
   );
   zeichne();
 }
 
 /** Claude erstellt komplett neue Rezepte für die Sammlung. */
-function claudeSammeln(ctx) {
+function claudeSammeln(ctx, eingeklappt = false) {
   const wahl = (ctx.zustand.ui.sammeln ??= { anzahl: 8, wunsch: '' });
   const anzahlen = [5, 8, 12];
   const knoepfe = anzahlen.map((n) => h('button', {
@@ -96,8 +134,7 @@ function claudeSammeln(ctx) {
     }
   }
 
-  return h('section', { class: 'claude-block oben' },
-    h('h2', {}, 'Neue Rezepte mit Claude'),
+  const inhalt = [
     h('p', {}, 'Claude erstellt komplette Rezepte mit Mengen und Schritten, passend zu eurer Küche, dem Thermomix und euren Bewertungen. Ihr sucht aus, was in die Sammlung kommt.'),
     h('div', { class: 'claude-wahl' },
       h('span', { class: 'claude-label' }, 'Wie viele?'),
@@ -113,6 +150,11 @@ function claudeSammeln(ctx) {
       knopf('Text für Claude kopieren', kopieren, 'primaer'),
       knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte' }), 'zweit'),
     ),
+  ];
+  if (!eingeklappt) return h('section', { class: 'claude-block oben' }, h('h2', {}, 'Neue Rezepte mit Claude'), ...inhalt);
+  return h('details', { class: 'claude-block klappe' },
+    h('summary', {}, h('span', { class: 'klappe-titel' }, 'Neue Rezepte mit Claude')),
+    ...inhalt,
   );
 }
 
