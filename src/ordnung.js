@@ -88,7 +88,7 @@ const ABTEILUNGEN = [
   ] },
   { name: 'Gewürze, Öl & Soßen', pruefen: 2, woerter: [
     'salz', 'pfeffer', 'gewürz', 'gemahlen', 'getrocknet', 'edelsüß', 'rosenscharf', 'de la vera', 'curry', 'kümmel', 'cumin', 'muskat',
-    'zimt', 'oregano', 'paprika edelsüß', 'kurkuma', 'garam masala', 'cayenne', 'chiliflocken', 'oregano, getr', 'lorbeer', 'paste', 'brühe', 'bouillon', 'fond',
+    'zimt', 'oregano', 'paprika edelsüß', 'paprikapulver', 'kurkuma', 'garam masala', 'cayenne', 'chiliflocken', 'oregano, getr', 'lorbeer', 'paste', 'brühe', 'bouillon', 'fond',
     'öl', 'essig', 'balsamico', 'sojasauce', 'sauce', 'soße', 'senf', 'ketchup', 'mayonnaise', 'salatcreme', 'sambal', 'sirup', 'honig',
     'wasabi', 'mangopulver', 'vanille', 'gekörnte',
   ] },
