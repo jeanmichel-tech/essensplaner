@@ -2,7 +2,7 @@ import { h, knopf, toast } from '../ui.js';
 import { normName } from '../einkauf.js';
 import { heute } from '../datum.js';
 import { nachAbteilung } from '../ordnung.js';
-import { RESTE_TAGE, grundvorrat, grundVonSelbst, istGrund, reste, vielleichtUebrig } from '../vorrat.js';
+import { RESTE_TAGE, grundBegriff, grundvorrat, reste, standardBegriff, vielleichtUebrig } from '../vorrat.js';
 
 /**
  * Vorrat in drei Teilen:
@@ -107,16 +107,21 @@ function grundAnpassen(ctx, setze) {
   function zeichne() {
     const s = normName(zustand.ui.vorratSuche);
     if (!s) { treffer.replaceChildren(); return; }
-    const passend = [...bekannte.values()].filter((n) => normName(n).includes(s)).sort((a, b) => a.localeCompare(b, 'de')).slice(0, 12);
-    const neu = !bekannte.has(s);
+    // Varianten zum Sammelbegriff zusammenfassen: „Basmati-Reis“ zeigt „Reis“
+    const passend = [...new Set([...bekannte.values()]
+      .filter((n) => normName(n).includes(s) || normName(standardBegriff(n) ?? '').includes(s))
+      .map((n) => standardBegriff(n) ?? n))]
+      .sort((a, b) => a.localeCompare(b, 'de')).slice(0, 12);
+    const neu = !bekannte.has(s) && !passend.some((n) => normName(n) === s);
     treffer.replaceChildren(
       ...passend.map((n) => {
-        const drin = istGrund(n, daten.vorrat);
+        const drin = grundBegriff(n, daten.vorrat) != null;
         return h('button', {
           type: 'button', class: `chip${drin ? ' chip-raus' : ''}`,
           onclick: () => {
-            // Weicht die Wahl von der Wort-Regel ab, merken; sonst die Regel wieder gelten lassen
-            setze(n, { basis: drin ? false : (grundVonSelbst(n) ? null : true), status: 'da', seit: null });
+            // Feste Begriffe: false nimmt heraus, null holt zurück. Eigene Zutaten: true/false.
+            const fest = standardBegriff(n) === n;
+            setze(n, { basis: drin ? false : (fest ? null : true), status: 'da', seit: null });
             toast(drin ? `„${n}“ ist jetzt kein Grundvorrat mehr.` : `„${n}“ gehört jetzt zum Grundvorrat.`, 'ok');
           },
         }, drin ? `− ${n}` : `+ ${n}`);

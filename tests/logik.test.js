@@ -346,7 +346,8 @@ describe('Ordnung', async () => {
 });
 
 describe('Vorrat', async () => {
-  const { grundVonSelbst, wirksamerVorrat, reste, vielleichtUebrig } = await import('../src/vorrat.js');
+  const { standardBegriff, wirksamerVorrat, reste, vielleichtUebrig } = await import('../src/vorrat.js');
+  const grundVonSelbst = (n) => standardBegriff(n) != null;
   const rezepte = [{ id: 'r1', titel: 'Test', zutaten: [{ name: 'Zwiebeln' }, { name: 'Sahne' }, { name: 'Baguette' }, { name: 'Salz' }] }];
   it('erkennt Grundvorrat', () => {
     expect(grundVonSelbst('Zwiebeln')).toBe(true);
@@ -386,5 +387,14 @@ describe('Vorrat Ein- und Mehrzahl', async () => {
     const vorrat = [{ zutat: 'Zwiebeln', status: 'leer' }];
     expect(grundvorrat(vorrat, rezepte)).toEqual([{ zutat: 'Zwiebeln', status: 'leer' }]);
     expect(wirksamerVorrat({ vorrat, rezepte, heute: '2026-12-08' }).find((x) => x.zutat === 'Zwiebel').status).toBe('leer');
+  });
+  it('fasst Varianten unter einem Begriff zusammen', async () => {
+    const { standardBegriff } = await import('../src/vorrat.js');
+    const rezepte = [{ zutaten: ['Knoblauch', 'Knoblauchzehen', 'rote Zwiebeln', 'Zwiebel', 'Basmati-Reis', 'Sushi Reis', 'Reis, parboiled', 'Frühlingszwiebeln', 'Reisessig', 'Kokosmilch', 'weißer Pfeffer, gemahlen', 'Cayenne-Pfeffer, gemahlen', 'Gewürzpaste für Gemüsebrühe, selbst gemacht', 'Eigelb'].map((name) => ({ name })) }];
+    expect(grundvorrat([], rezepte).map((g) => g.zutat)).toEqual(['Brühe', 'Cayennepfeffer', 'Knoblauch', 'Pfeffer', 'Reis', 'Zwiebeln']);
+    expect(standardBegriff('Frühlingszwiebeln')).toBe(null);
+    expect(standardBegriff('getrocknete Tomaten, in Öl')).toBe(null);
+    expect(standardBegriff('neutrales Speiseöl')).toBe('Öl');
+    expect(grundvorrat([{ zutat: 'Reis', status: 'da', basis: false }], rezepte).some((g) => g.zutat === 'Reis')).toBe(false);
   });
 });

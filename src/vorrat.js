@@ -6,31 +6,86 @@ import { tageZwischen } from './datum.js';
 /** So lange gelten Reste als da. Danach sind sie verbraucht oder weg. */
 export const RESTE_TAGE = 7;
 
-/** Was die meisten Küchen immer im Haus haben. Treffer als ganzes Wort (Plural-Endung erlaubt). */
-const GRUND_WOERTER = [
-  'salz', 'pfeffer', 'zucker', 'mehl', 'öl', 'olivenöl', 'sonnenblumenöl', 'pflanzenöl', 'rapsöl', 'essig', 'balsamico',
-  'senf', 'ketchup', 'sojasauce', 'tomatenmark', 'gewürzpaste für gemüsebrühe', 'gemüsebrühe', 'gekörnte brühe',
-  'paprika edelsüß', 'curry', 'muskat', 'zimt', 'oregano', 'kreuzkümmel', 'kümmel', 'chiliflocken', 'lorbeerblatt',
-  'lorbeerblätter', 'kurkuma', 'cayenne-pfeffer', 'speisestärke', 'reis', 'basmati-reis', 'zwiebel', 'knoblauch',
-  'knoblauchzehe', 'butter', 'eier', 'milch', 'honig', 'backpulver',
+// ── Grundvorrat ──────────────────────────────────────────
+// Feste Sammelbegriffe: Alle Varianten aus den Rezepten zählen als eine Sache.
+// „rote Zwiebeln“ sind Zwiebeln, „Knoblauchzehen“ sind Knoblauch, „Basmati-Reis“ ist Reis.
+
+const woerter = (name) => normName(name).split(/[\s,()/;:%.+-]+/).filter(Boolean);
+const wort = (...w) => (t) => t.some((x) => w.includes(x));
+const anfang = (...w) => (t) => t.some((x) => w.some((v) => x.startsWith(v)));
+const enthaelt = (re) => (t, n) => re.test(n);
+
+/** Reihenfolge zählt: Cayenne vor Pfeffer, Olivenöl vor Öl. */
+export const GRUNDVORRAT = [
+  ['Zwiebeln', anfang('zwiebel')],                       // nicht Frühlingszwiebeln (kein Wortanfang)
+  ['Knoblauch', anfang('knoblauch')],
+  ['Reis', wort('reis', 'basmati', 'basmatireis', 'jasminreis', 'duftreis', 'sushireis', 'langkornreis', 'risottoreis', 'parboiled')],
+  ['Olivenöl', wort('olivenöl')],
+  ['Öl', (t) => !t.includes('in') && wort('öl', 'sonnenblumenöl', 'pflanzenöl', 'rapsöl', 'speiseöl')(t)], // nicht „Tomaten, in Öl“
+  ['Brühe', enthaelt(/brühe|bouillon/)],                    // Gemüse-, Hühner-, Fleischbrühe, Paste oder Würfel
+  ['Cayennepfeffer', anfang('cayenne')],
+  ['Paprikapulver', enthaelt(/edelsüß|rosenscharf|paprikapulver|de la vera/)],
+  ['Pfeffer', anfang('pfeffer')],
+  ['Salz', wort('salz', 'meersalz', 'steinsalz')],
+  ['Zucker', wort('zucker', 'rohrzucker')],
+  ['Mehl', wort('mehl', 'weizenmehl', 'dinkelmehl')],
+  ['Speisestärke', wort('speisestärke', 'stärke', 'maisstärke')],
+  ['Milch', wort('milch')],
+  ['Butter', wort('butter')],
+  ['Eier', wort('ei', 'eier')],
+  ['Tomatenmark', wort('tomatenmark')],
+  ['Senf', wort('senf', 'dijonsenf')],
+  ['Ketchup', wort('ketchup')],
+  ['Sojasauce', wort('sojasauce', 'sojasoße', 'sojasosse')],
+  ['Essig', wort('essig', 'weißweinessig', 'weinessig', 'apfelessig', 'rotweinessig')],
+  ['Balsamico', anfang('balsamico')],
+  ['Honig', wort('honig')],
+  ['Backpulver', wort('backpulver')],
+  ['Curry', wort('curry', 'currypulver')],
+  ['Kreuzkümmel', (t) => t.some((x) => x.startsWith('kreuzkümmel') || x === 'cumin')],
+  ['Kümmel', wort('kümmel')],
+  ['Muskat', anfang('muskat')],
+  ['Zimt', anfang('zimt')],
+  ['Kurkuma', anfang('kurkuma')],
+  ['Oregano', anfang('oregano')],
+  ['Chiliflocken', anfang('chiliflocken')],
+  ['Lorbeer', anfang('lorbeer')],
 ];
-const GRUND_MUSTER = GRUND_WOERTER.map((w) => new RegExp(`(^|[^a-zäöüß])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(e|n|en|s)?([^a-zäöüß]|$)`));
 
-/** Gehört die Zutat (nach Wort-Regel) zum Grundvorrat? */
-export const grundVonSelbst = (name) => GRUND_MUSTER.some((m) => m.test(normName(name)));
-
-/** Ein- und Mehrzahl gleich behandeln: Zwiebel/Zwiebeln, Knoblauchzehe/Knoblauchzehen. */
+/** Ein- und Mehrzahl gleich behandeln (für selbst hinzugefügte Zutaten). */
 export const stamm = (name) => {
   const n = normName(name);
   return n.length > 4 ? n.replace(/n$/, '').replace(/e$/, '') : n;
 };
-const zeileZu = (name, vorrat) => vorrat.find((v) => normName(v.zutat) === normName(name))
-  ?? vorrat.find((v) => stamm(v.zutat) === stamm(name));
 
-/** Grundvorrat: eigene Einstellung (basis) geht vor, sonst die Wort-Regel. */
-export function istGrund(name, vorrat) {
-  const zeile = zeileZu(name, vorrat);
-  return typeof zeile?.basis === 'boolean' ? zeile.basis : grundVonSelbst(name);
+/** Sammelbegriff nach der festen Liste, ohne eigene Einstellungen. */
+export function standardBegriff(name) {
+  const n = normName(name);
+  const t = woerter(name);
+  return GRUNDVORRAT.find(([, passt]) => passt(t, n))?.[0] ?? null;
+}
+
+const zeileGenau = (name, vorrat) => vorrat.find((v) => normName(v.zutat) === normName(name));
+
+/**
+ * Sammelbegriff im Grundvorrat oder null.
+ * Selbst hinzugefügte Zutaten (basis = true) gelten über Ein-/Mehrzahl; basis = false nimmt einen Begriff heraus.
+ */
+export function grundBegriff(name, vorrat) {
+  const eigene = vorrat.find((v) => v.basis === true && !standardBegriff(v.zutat) && stamm(v.zutat) === stamm(name));
+  if (eigene) return eigene.zutat;
+  const b = standardBegriff(name);
+  if (!b || zeileGenau(b, vorrat)?.basis === false) return null;
+  return b;
+}
+
+export const istGrund = (name, vorrat) => grundBegriff(name, vorrat) != null;
+
+/** Status eines Sammelbegriffs: eigene Zeile, sonst eine alte Zeile einer Variante, sonst „da“. */
+function statusVon(begriff, vorrat) {
+  return zeileGenau(begriff, vorrat)?.status
+    ?? vorrat.find((v) => standardBegriff(v.zutat) === begriff)?.status
+    ?? 'da';
 }
 
 /** Ist ein Rest noch frisch? Ohne Datum gilt er als alt. */
@@ -39,20 +94,18 @@ const frisch = (zeile, heute) => !!zeile.seit && tageZwischen(zeile.seit, heute)
 /**
  * Vorrat, wie er für Einkauf und Claude zählt:
  * Grundvorrat ist „da“, solange niemand „leer“ gesagt hat. Reste zählen nur, solange sie frisch sind.
- * @returns [{zutat, status}]
+ * @returns [{zutat, status}] mit den Namen aus den Rezepten
  */
 export function wirksamerVorrat({ vorrat, rezepte, heute }) {
   const ergebnis = new Map();
   for (const r of rezepte) for (const z of r.zutaten ?? []) {
     const k = normName(z.name);
-    if (k && !ergebnis.has(k) && istGrund(z.name, vorrat)) {
-      ergebnis.set(k, { zutat: z.name.trim(), status: zeileZu(z.name, vorrat)?.status ?? 'da' });
-    }
+    const b = k && !ergebnis.has(k) ? grundBegriff(z.name, vorrat) : null;
+    if (b) ergebnis.set(k, { zutat: z.name.trim(), status: statusVon(b, vorrat) });
   }
   for (const v of vorrat) {
     const k = normName(v.zutat);
-    if (istGrund(v.zutat, vorrat)) ergebnis.set(k, { zutat: v.zutat, status: v.status });
-    else if (v.status === 'da' && frisch(v, heute)) ergebnis.set(k, { zutat: v.zutat, status: 'da' });
+    if (!ergebnis.has(k) && !istGrund(v.zutat, vorrat) && v.status === 'da' && frisch(v, heute)) ergebnis.set(k, { zutat: v.zutat, status: 'da' });
   }
   return [...ergebnis.values()];
 }
@@ -60,24 +113,24 @@ export function wirksamerVorrat({ vorrat, rezepte, heute }) {
 /** Reste, die noch frisch sind: [{zutat, seit, tage}] */
 export function reste(vorrat, heute) {
   return vorrat
-    .filter((v) => v.status === 'da' && !istGrund(v.zutat, vorrat) && frisch(v, heute))
+    .filter((v) => v.status === 'da' && v.basis == null && !standardBegriff(v.zutat) && frisch(v, heute))
     .map((v) => ({ ...v, tage: tageZwischen(v.seit, heute) }))
     .sort((a, b) => a.zutat.localeCompare(b.zutat, 'de'));
 }
 
-/** Alle Zutaten des Grundvorrats mit Status: [{zutat, status}] */
+/** Grundvorrat, jeder Sammelbegriff einmal: [{zutat, status}] */
 export function grundvorrat(vorrat, rezepte) {
-  // nach Stamm zusammenfassen, die Mehrzahl gewinnt als Anzeigename (länger)
-  const namen = new Map();
-  const merke = (name) => {
-    const k = stamm(name);
-    if (k && (!namen.has(k) || name.length > namen.get(k).length)) namen.set(k, name.trim());
-  };
-  for (const r of rezepte) for (const z of r.zutaten ?? []) merke(z.name);
-  for (const v of vorrat) merke(v.zutat);
-  return [...namen.values()]
-    .filter((name) => istGrund(name, vorrat))
-    .map((name) => ({ zutat: name, status: zeileZu(name, vorrat)?.status ?? 'da' }))
+  const begriffe = new Set();
+  for (const r of rezepte) for (const z of r.zutaten ?? []) {
+    const b = grundBegriff(z.name, vorrat);
+    if (b) begriffe.add(b);
+  }
+  for (const v of vorrat) {
+    const b = grundBegriff(v.zutat, vorrat);
+    if (b && (v.basis === true || normName(v.zutat) === normName(b))) begriffe.add(b);
+  }
+  return [...begriffe]
+    .map((b) => ({ zutat: b, status: statusVon(b, vorrat) }))
     .sort((a, b) => a.zutat.localeCompare(b.zutat, 'de'));
 }
 

@@ -4,7 +4,7 @@ import { einkaufsliste } from '../einkauf.js';
 import { wochenNav } from './woche.js';
 import { HAUSHALT_PERSONEN, personenFuer } from '../kueche.js';
 import { nachAbteilung, nichtKaufen } from '../ordnung.js';
-import { wirksamerVorrat } from '../vorrat.js';
+import { standardBegriff, wirksamerVorrat } from '../vorrat.js';
 
 export default function einkauf(el, ctx) {
   const { daten } = ctx;
@@ -25,8 +25,8 @@ export default function einkauf(el, ctx) {
     .filter(Boolean);
 
   const ergebnis = einkaufsliste(rezepte, wirksamerVorrat({ vorrat: daten.vorrat, rezepte: daten.rezepte, heute: heute() }));
-  const liste = ergebnis.liste.filter((e) => !nichtKaufen(e.name)); // Wasser kommt aus der Leitung
-  const { vorhanden } = ergebnis;
+  const liste = zusammenfassen(ergebnis.liste.filter((e) => !nichtKaufen(e.name))); // Wasser kommt aus der Leitung
+  const vorhanden = zusammenfassen(ergebnis.vorhanden);
   const abgehakt = new Set(daten.einkauf_abgehakt.filter((a) => a.woche === woche).map((a) => a.zutat));
   const offen = liste.filter((e) => !abgehakt.has(e.key));
   const erledigt = liste.filter((e) => abgehakt.has(e.key));
@@ -100,4 +100,19 @@ export default function einkauf(el, ctx) {
       h('p', {}, `Grundvorrat und Reste: ${vorhanden.map((e) => e.name).join(', ')}. Ist etwas davon leer, tippe es im Vorrat an.`),
     ));
   }
+}
+
+/** Varianten wie „Basmati-Reis“ und „Sushi Reis“ als eine Zeile „Reis“. */
+function zusammenfassen(eintraege) {
+  const gruppen = new Map();
+  for (const e of eintraege) {
+    const begriff = standardBegriff(e.name);
+    const key = begriff ? begriff.toLowerCase() : e.key;
+    const g = gruppen.get(key);
+    if (!g) { gruppen.set(key, { ...e, key, name: begriff ?? e.name, rezepte: [...e.rezepte] }); continue; }
+    g.menge = [...new Set([g.menge, e.menge].filter(Boolean))].join(' + ');
+    g.rezepte = [...new Set([...g.rezepte, ...e.rezepte])];
+    g.status ??= e.status;
+  }
+  return [...gruppen.values()];
 }
