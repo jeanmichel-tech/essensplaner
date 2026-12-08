@@ -541,6 +541,8 @@ select.eingabe { appearance: none; }
   font-weight: 700;
   color: var(--leise);
 }
+.formular .segment-knopf[aria-pressed='true'] { background: var(--lagune); border-color: var(--lagune); color: #fff; }
+.feld-hinweis { margin: 6px 2px 0; font-size: 15px; color: var(--leise); }
 .segment-knopf.wahl { min-height: 56px; font-size: 15px; line-height: 1.25; }
 .segment-knopf.wahl[aria-pressed='true'] { background: var(--lagune); border-color: var(--lagune); color: #fff; }
 .segment-knopf.st-da[aria-pressed='true'] { background: var(--palme); border-color: var(--palme); color: #fff; }

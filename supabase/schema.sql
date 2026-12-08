@@ -54,6 +54,7 @@ create table if not exists public.rezepte (
   portionen   integer not null default 2 check (portionen between 1 and 24),  -- Mengen gelten für so viele Personen
   tags        text[] not null default '{}',
   quelle      text,
+  fisch       boolean,                       -- null = automatisch aus Zutaten, true/false = selbst festgelegt
   erstellt_am timestamptz not null default now()
 );
 create unique index if not exists rezepte_titel_eindeutig on public.rezepte (lower(titel));

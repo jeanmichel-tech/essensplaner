@@ -311,3 +311,13 @@ describe('Rezeptsammlung mit Claude', () => {
     expect(e.fehler[0]).toMatch(/gibt es schon/);
   });
 });
+
+describe('Fisch-Einstellung', () => {
+  it('Sushi-Reis ist kein Fisch, eigene Einstellung geht vor', () => {
+    expect(istFisch({ zutaten: [{ menge: '250 g', name: 'Sushi Reis' }] })).toBe(false);
+    expect(istFisch({ zutaten: [{ name: 'Garnelen, roh' }] })).toBe(true);
+    expect(istFisch({ zutaten: [{ name: 'Garnelen' }], fisch: false })).toBe(false);
+    expect(istFisch({ zutaten: [{ name: 'Reis' }], fisch: true })).toBe(true);
+    expect(istFisch({ zutaten: [{ name: 'Fischsauce' }] })).toBe(false);
+  });
+});

@@ -82,7 +82,7 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 | **Log** | Wann ihr was gegessen habt. Nachtragen und Löschen möglich. |
 
 **Regeln für Vorschläge** (in [`src/regeln.js`](src/regeln.js)):
-- Kein Fisch und nichts aus dem Meer: Tag „Fisch“/„Meeresfrüchte“ oder Fisch in den Zutaten (Lachs, Garnelen, Muscheln, Tintenfisch …). Fischsauce, Lachsschinken und Muschelnudeln zählen nicht. Ausnahme: Abende „Nur …“ einer Person, die Fisch isst.
+- Kein Fisch und nichts aus dem Meer: Tag „Fisch“/„Meeresfrüchte“ oder Fisch in den Zutaten (Lachs, Garnelen, Muscheln, Tintenfisch …). Fischsauce, Lachsschinken, Muschelnudeln und Sushi-Reis zählen nicht. Im Rezept bearbeiten lässt sich unter „Fisch oder Meeresfrüchte?“ selbst festlegen: Automatisch, Ja oder Nein. Ausnahme: Abende „Nur …“ einer Person, die Fisch isst.
 - Nicht innerhalb von 7 Tagen nach dem letzten Essen und nicht zweimal in derselben Woche.
 - Gut bewertete Rezepte kommen häufiger dran (Gewicht = Sterne², unbewertet zählt wie 3 Sterne).
 

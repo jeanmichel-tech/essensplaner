@@ -13,15 +13,24 @@ const FISCH_WOERTER = [
   'rotbarsch', 'wolfsbarsch', 'thunfisch', 'stockfisch', 'meeresalge',
 ];
 // Kein Fisch im Sinne der Regel (Würzmittel oder nur der Name klingt so)
-const AUSNAHMEN = ['fischsauce', 'fischsoße', 'fischsosse', 'lachsschinken', 'muschelnudel'];
+const AUSNAHMEN = [
+  'fischsauce', 'fischsoße', 'fischsosse', 'lachsschinken', 'muschelnudel',
+  'sushi reis', 'sushi-reis', 'sushireis', 'sushi ingwer', 'sushi-ingwer', 'sushiingwer', 'sushi essig', 'sushi-essig', 'sushiessig',
+];
 
-export function istFisch(rezept) {
+/** Fisch laut Zutaten und Tags, ohne die eigene Einstellung am Rezept. */
+export function fischErkannt(rezept) {
   if ((rezept.tags ?? []).some((t) => ['fisch', 'meeresfrüchte'].includes(normName(t)))) return true;
   return (rezept.zutaten ?? []).some((z) => {
     let n = normName(z.name);
     for (const a of AUSNAHMEN) n = n.replaceAll(a, '');
     return FISCH_WOERTER.some((w) => n.includes(w));
   });
+}
+
+/** Eigene Einstellung am Rezept (fisch = true/false) geht vor, sonst automatisch erkannt. */
+export function istFisch(rezept) {
+  return typeof rezept.fisch === 'boolean' ? rezept.fisch : fischErkannt(rezept);
 }
 
 export function durchschnitt(bewertungen, rezeptId) {

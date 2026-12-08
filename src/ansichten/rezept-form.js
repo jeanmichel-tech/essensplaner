@@ -1,6 +1,7 @@
 import { h, knopf, toast, GERAETE } from '../ui.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
+import { fischErkannt } from '../regeln.js';
 
 export default function rezeptForm(el, ctx) {
   const { daten } = ctx;
@@ -36,6 +37,22 @@ export default function rezeptForm(el, ctx) {
     },
   }, `+ ${t}`))) : null;
 
+  // Fisch: null = automatisch aus den Zutaten, true/false = selbst festgelegt
+  let fisch = typeof vorher?.fisch === 'boolean' ? vorher.fisch : null;
+  const fischHinweis = h('p', { class: 'feld-hinweis' });
+  const fischKnoepfe = [[null, 'Automatisch'], [true, 'Ja, Fisch'], [false, 'Kein Fisch']].map(([wert, text]) => h('button', {
+    type: 'button', class: 'segment-knopf', onclick: () => { fisch = wert; markiereFisch(); },
+  }, text));
+  function markiereFisch() {
+    const werte = [null, true, false];
+    fischKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(werte[i] === fisch)));
+    const erkannt = fischErkannt({ tags: tags.value.split(','), zutaten });
+    fischHinweis.textContent = fisch === null
+      ? `Die App erkennt gerade: ${erkannt ? 'Fisch oder Meeresfrüchte' : 'kein Fisch'}.`
+      : `Du hast festgelegt: ${fisch ? 'Fisch oder Meeresfrüchte' : 'kein Fisch'}. Die App rät hier nicht mehr.`;
+  }
+  markiereFisch();
+
   const zutatenListe = h('ul', { class: 'zutaten-form' });
   function zeichneZutaten() {
     zutatenListe.replaceChildren(...zutaten.map((z, i) => h('li', { class: 'zutat-zeile' },
@@ -43,6 +60,7 @@ export default function rezeptForm(el, ctx) {
       h('input', { class: 'eingabe', value: z.name, placeholder: 'Zutat', 'aria-label': `Zutat ${i + 1}`, oninput: (e) => { z.name = e.target.value; } }),
       h('button', { type: 'button', class: 'entfernen', 'aria-label': `Zutat ${i + 1} entfernen`, onclick: () => { zutaten.splice(i, 1); zeichneZutaten(); } }, '×'),
     )));
+    markiereFisch();
   }
   zeichneZutaten();
 
@@ -67,6 +85,7 @@ export default function rezeptForm(el, ctx) {
       quelle: quelle.value.trim() || null,
       zutaten: zutaten.filter((z) => z.name.trim()).map((z) => ({ menge: z.menge.trim(), name: z.name.trim() })),
       schritte: schritte.value.split('\n').map((s) => s.trim()).filter(Boolean),
+      fisch,
     };
     ctx.aendern('rezepte', row);
     toast(vorher ? 'Änderungen gespeichert.' : 'Rezept angelegt.', 'ok');
@@ -75,7 +94,7 @@ export default function rezeptForm(el, ctx) {
 
   el.append(
     h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
-    h('form', { class: 'formular', onsubmit: (e) => { e.preventDefault(); speichern(); } },
+    h('form', { class: 'formular', oninput: markiereFisch, onsubmit: (e) => { e.preventDefault(); speichern(); } },
       h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
       h('div', { class: 'zwei-felder' },
         h('label', { class: 'feld' }, h('span', {}, 'Dauer in Minuten'), dauer),
@@ -101,6 +120,11 @@ export default function rezeptForm(el, ctx) {
             toast(`${neu.length} Zutaten übernommen.`, 'ok');
           }, 'zweit'),
         ),
+      ),
+      h('div', { class: 'feld' },
+        h('span', {}, 'Fisch oder Meeresfrüchte?'),
+        h('div', { class: 'segment', role: 'group', 'aria-label': 'Fisch oder Meeresfrüchte' }, fischKnoepfe),
+        fischHinweis,
       ),
       h('label', { class: 'feld' }, h('span', {}, 'Zubereitung'), schritte),
       h('label', { class: 'feld' }, h('span', {}, 'Quelle oder Link'), quelle),
