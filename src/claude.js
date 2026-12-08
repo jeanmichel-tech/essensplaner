@@ -23,6 +23,7 @@ function rezeptRegeln() {
     '- Thermomix-Schritte mit Zeit, Temperatur und Stufe oder mit dem Cookidoo-Programm. Sag im Schritt, was nebenher läuft und was wir parallel in Pfanne oder Ofen machen.',
     '- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.',
     `- Bei "geraete" nur: ${GERAETE.join(', ')}.`,
+    '- "bild" ist freiwillig: Nur wenn du per Websuche ein echtes Foto genau dieses Gerichts findest, den direkten Bildlink (endet auf .jpg, .png oder .webp). Nie einen Link erfinden oder raten, im Zweifel weglassen.',
     `- Bei "tags" immer zuerst genau eine Küche: ${KUECHEN.map((k) => k.tags[0]).join(', ')}. Danach weitere sinnvolle Tags, z. B. schnell, vegetarisch, Ofen, Thermomix, Meal-Prep, Fisch.`,
     '',
   ];
@@ -91,6 +92,7 @@ const BEISPIEL_NEU = {
   geraete: ['Pfanne', 'Thermomix'],
   tags: ['schnell', 'vegetarisch'],
   quelle: 'Cookidoo: Name des Rezepts (nur wenn es eins ist)',
+  bild: 'https://… direkter Link auf ein Foto (.jpg/.png/.webp), nur wenn per Websuche gefunden, sonst weglassen',
   zutaten: [{ menge: '500 g', name: 'Gnocchi' }, { menge: '1', name: 'Zwiebel' }],
   schritte: ['Soße im Thermomix (ca. 10 Min.): Zwiebel 3 Sek./Stufe 5 zerkleinern, …', 'Gnocchi braten (ca. 8 Min.): …'],
 };
@@ -201,6 +203,13 @@ const BEISPIEL = '{"woche": [{"tag": "Montag", "rezept": "Spaghetti Bolognese"},
 const text120 = (x, max = 120) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim().slice(0, max) : '');
 
 /** Ein neues Rezept aus Claudes JSON prüfen und in unser Format bringen. */
+/** Nur direkte https-Bildlinks; alles andere wird ignoriert. Lädt das Bild nicht, blendet die App es aus. */
+function bildLink(wert) {
+  const t = typeof wert === 'string' ? wert.trim() : '';
+  if (!/^https:\/\/[^\s"'<>]+$/i.test(t) || t.length > 1000) return null;
+  return /\.(jpe?g|png|webp|avif)(\?|$)/i.test(t) || /\/image\//i.test(t) ? t : null;
+}
+
 function neuesRezept(e, nr) {
   if (!e || typeof e !== 'object') return { fehler: `${nr}: ist kein Objekt.` };
   const titel = text120(e.titel ?? e.name);
@@ -232,6 +241,7 @@ function neuesRezept(e, nr) {
       geraete,
       tags,
       quelle: text120(e.quelle, 500) || null,
+      bild: bildLink(e.bild),
       zutaten,
       schritte,
     },

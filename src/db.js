@@ -66,6 +66,9 @@ function supabaseBackend(code) {
     },
     async speichere(t, rows) { pruefe(await c.from(t).upsert(rows, { onConflict: TABELLEN[t].join(',') })); },
     async loesche(t, match) { pruefe(await c.from(t).delete().match(match)); },
+    async ladeFoto(id) { return pruefe(await c.from('fotos').select('bild').eq('rezept_id', id).maybeSingle())?.bild ?? null; },
+    async speichereFoto(id, bild) { pruefe(await c.from('fotos').upsert({ rezept_id: id, bild, geaendert_am: new Date().toISOString() })); },
+    async loescheFoto(id) { pruefe(await c.from('fotos').delete().eq('rezept_id', id)); },
   };
 }
 
@@ -85,6 +88,18 @@ function demoBackend() {
       const d = lies();
       d[t] = (d[t] ?? []).filter((r) => !passt(r, match));
       schreibe(d);
+    },
+    // Fotos getrennt, damit der Rest klein bleibt
+    async ladeFoto(id) { return JSON.parse(localStorage.getItem('abendessen_demo_fotos') || '{}')[id] ?? null; },
+    async speichereFoto(id, bild) {
+      const f = JSON.parse(localStorage.getItem('abendessen_demo_fotos') || '{}');
+      f[id] = bild;
+      localStorage.setItem('abendessen_demo_fotos', JSON.stringify(f));
+    },
+    async loescheFoto(id) {
+      const f = JSON.parse(localStorage.getItem('abendessen_demo_fotos') || '{}');
+      delete f[id];
+      localStorage.setItem('abendessen_demo_fotos', JSON.stringify(f));
     },
   };
 }
@@ -142,4 +157,29 @@ export async function rezeptLoeschen(id) {
   await entfernen('bewertungen', { rezept_id: id });
   await entfernen('gegessen', { rezept_id: id });
   await entfernen('rezepte', { id });
+}
+
+// ── Fotos (groß, nur bei Bedarf geladen) ───────────────────
+
+const fotoCache = new Map();
+
+/** Großes eigenes Foto eines Rezepts oder null. */
+export async function ladeFoto(id) {
+  if (fotoCache.has(id)) return fotoCache.get(id);
+  const bild = await backend.ladeFoto(id);
+  fotoCache.set(id, bild);
+  return bild;
+}
+
+/** Speichert ein eigenes Foto: klein im Rezept (für Listen), groß in „fotos“. */
+export async function speichereFoto(id, { klein, gross }) {
+  fotoCache.set(id, gross);
+  await aendern('rezepte', { id, bild: klein });
+  await backend.speichereFoto(id, gross);
+}
+
+export async function loescheFoto(id) {
+  fotoCache.delete(id);
+  await aendern('rezepte', { id, bild: null });
+  await backend.loescheFoto(id);
 }

@@ -900,3 +900,35 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
   font-weight: 800;
   line-height: 20px;
 }
+
+/* ── Fotos ──────────────────────────────────────────────── */
+
+.rezept-eintrag.mit-bild { grid-template-columns: 1fr 76px; column-gap: 14px; }
+.rezept-eintrag.mit-bild > :not(.rezept-vorschau) { grid-column: 1; }
+.rezept-vorschau {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 18px;
+  background: var(--sand-tief);
+}
+.foto-bereich { margin: 0 0 16px; }
+.foto-bereich.leer { margin: 0 0 8px; }
+.foto-bild { margin: 0 0 10px; }
+.rezept-foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--rund-karte);
+  background: var(--sand-tief);
+  box-shadow: var(--stand);
+}
+.foto-bild figcaption { margin-top: 8px; font-size: 14px; color: var(--leise); }
+.foto-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.foto-knoepfe .knopf { min-height: 44px; padding: 6px 16px; font-size: 15px; }
+.koch-foto-frage { margin: 14px 0 6px; padding: 14px; border-radius: 20px; background: var(--lagune-hauch); }
+.koch-foto-frage p { margin: 0 0 10px; }

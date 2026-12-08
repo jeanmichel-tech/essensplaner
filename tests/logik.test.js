@@ -398,3 +398,15 @@ describe('Vorrat Ein- und Mehrzahl', async () => {
     expect(grundvorrat([{ zutat: 'Reis', status: 'da', basis: false }], rezepte).some((g) => g.zutat === 'Reis')).toBe(false);
   });
 });
+
+describe('Bildlink von Claude', () => {
+  it('nimmt nur direkte https-Bildlinks an', () => {
+    const basis = { titel: 'Test', zutaten: [{ menge: '1', name: 'Ei' }], schritte: ['Kochen'] };
+    const lies = (bild) => planEinlesen(JSON.stringify({ neue_rezepte: [{ ...basis, bild }] }), { rezepte: [], wochenTage: [], wochenplan: [], neueId: () => 'x' }).neueRezepte[0].bild;
+    expect(lies('https://example.org/foto/gericht.jpg')).toBe('https://example.org/foto/gericht.jpg');
+    expect(lies('http://example.org/gericht.jpg')).toBe(null);
+    expect(lies('https://example.org/seite.html')).toBe(null);
+    expect(lies('javascript:alert(1)')).toBe(null);
+    expect(lies(undefined)).toBe(null);
+  });
+});

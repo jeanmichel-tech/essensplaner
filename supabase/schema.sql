@@ -55,6 +55,7 @@ create table if not exists public.rezepte (
   tags        text[] not null default '{}',
   quelle      text,
   fisch       boolean,                       -- null = automatisch aus Zutaten, true/false = selbst festgelegt
+  bild        text check (bild is null or length(bild) < 60000),  -- Bildlink oder kleines eigenes Vorschaubild (data:)
   erstellt_am timestamptz not null default now()
 );
 create unique index if not exists rezepte_titel_eindeutig on public.rezepte (lower(titel));
@@ -82,6 +83,13 @@ create table if not exists public.vorrat (
   seit   date default current_date   -- für Reste: verfallen nach 7 Tagen
 );
 
+-- Großes eigenes Foto, wird erst beim Öffnen des Rezepts geladen
+create table if not exists public.fotos (
+  rezept_id    uuid primary key references public.rezepte (id) on delete cascade,
+  bild         text not null check (bild like 'data:image/%' and length(bild) < 700000),
+  geaendert_am timestamptz not null default now()
+);
+
 create table if not exists public.wochenplan (
   datum     date primary key,
   rezept_id uuid references public.rezepte (id) on delete set null,  -- leer = "frei"
@@ -101,7 +109,7 @@ create table if not exists public.einkauf_abgehakt (
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt'] loop
+  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists haushalt_zugriff on public.%I', t);
     execute format(

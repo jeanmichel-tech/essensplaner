@@ -5,6 +5,7 @@ import { schrittKopf, schrittTeile } from '../kochen.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { durchschnitt, istFisch } from '../regeln.js';
 import { nachKueche } from '../ordnung.js';
+import { fotoBereich, vorschau } from '../foto.js';
 import { heute, kurzDatum, tageZwischen } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
 
@@ -28,7 +29,8 @@ export function rezeptListe(el, ctx) {
       z ? `zuletzt ${tageZwischen(z, heute()) === 0 ? 'heute' : `am ${kurzDatum(z)}`}` : 'noch nie gegessen',
     ].filter(Boolean).join(', ');
     return h('li', {},
-      h('button', { type: 'button', class: 'rezept-eintrag', onclick: () => ctx.navigiere('rezept', r.id) },
+      h('button', { type: 'button', class: `rezept-eintrag${r.bild ? ' mit-bild' : ''}`, onclick: () => ctx.navigiere('rezept', r.id) },
+        vorschau(r),
         h('span', { class: 'rezept-eintrag-titel' }, r.titel),
         h('span', { class: 'rezept-eintrag-info' }, info),
         h('span', { class: 'rezept-eintrag-fuss' },
@@ -239,6 +241,7 @@ export function rezeptDetail(el, ctx) {
   const gegessenHeute = ctx.daten.gegessen.some((g) => g.rezept_id === rezept.id && g.datum === heute());
 
   el.append(
+    fotoBereich(rezept, ctx),
     h('h1', { class: 'rezept-titel' }, rezept.titel),
     h('div', { class: 'marken' },
       rezept.dauer_min ? h('span', { class: 'marke' }, `${rezept.dauer_min} min`) : null,
