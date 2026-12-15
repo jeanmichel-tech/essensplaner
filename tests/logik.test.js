@@ -625,3 +625,28 @@ describe('An meine KI schicken', () => {
     expect(kiZiel(null, 'x')).toEqual({ url: null, mitText: false });
   });
 });
+
+import { nichtKaufen as nichtKaufenTest } from '../src/ordnung.js';
+
+describe('Doppelte Zutaten im Schritt', () => {
+  const zutaten = [
+    { menge: '200 ml', name: 'Sahne' }, { menge: '100 ml', name: 'Wasser' }, { menge: '1 TL', name: 'Salz' },
+    { menge: '250 g', name: 'Bandnudeln' }, { menge: '2000 ml', name: 'Wasser (für die Nudeln)' }, { menge: '1 EL', name: 'Salz (für das Nudelwasser)' },
+  ];
+  const hinweise = (schritt) => schrittTeile(schritt, zutaten).teile.filter((t) => t.art === 'hinweis').map((t) => t.text);
+  it('Nudelwasser bekommt nur die Mengen fürs Nudelwasser', () => {
+    expect(hinweise('Nudelwasser aufsetzen (ca. 2 Min.): Wasser im Topf zum Kochen bringen und salzen.')).toEqual(['2000 ml', '1 EL']);
+  });
+  it('Soße bekommt das andere Wasser, Fleisch das normale Salz', () => {
+    expect(hinweise('Soße ansetzen (ca. 5 Min.): mit Wasser und Sahne ablöschen.')).toEqual(['100 ml', '200 ml']);
+    expect(hinweise('Fleisch anbraten (ca. 4 Min.): salzen und pfeffern.')).toEqual(['1 TL']);
+  });
+  it('nie zwei Mengen mit Plus für dieselbe Zutat', () => {
+    const doppelt = [{ menge: '600 g', name: 'Wasser' }, { menge: '20 g', name: 'Wasser' }];
+    expect(schrittTeile('Wasser einfüllen.', doppelt).teile.some((t) => t.text.includes('+'))).toBe(false);
+  });
+  it('Wasser mit Zweck kommt nicht auf die Einkaufsliste', () => {
+    expect(nichtKaufenTest('Wasser (für die Nudeln)')).toBe(true);
+    expect(nichtKaufenTest('Wassermelone')).toBe(false);
+  });
+});

@@ -27,7 +27,32 @@ const woerter = (t) => (normName(t).replace(/\(.*?\)/g, ' ').match(/[a-zäöüß
 
 function zutatInfo(z) {
   const teile = woerter(z.name).filter((w) => !STOPP.has(w) && !BEIWORT.has(w) && (w.length >= 3 || w === 'öl' || w === 'ei'));
-  return { zutat: z, teile, stamm: teile.map(stamm), kurzname: z.name.replace(/\s*\(.*?\)\s*/g, ' ').trim() };
+  const kurzname = z.name.replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  // Wofür die Zutat ist, steht in Klammern: „Salz (für das Nudelwasser)“ → nudelwasser
+  const klammer = (z.name.match(/\(([^)]*)\)/g) ?? []).join(' ');
+  const kontext = (normName(klammer).match(/[a-zäöüß]+/g) ?? [])
+    .filter((w) => w.length >= 4 && !STOPP.has(w) && !BEIWORT.has(w) && w !== 'optional')
+    .map(stamm);
+  return { zutat: z, teile, stamm: teile.map(stamm), kurzname, gleich: teile.join(' '), kontext };
+}
+
+/**
+ * Steht eine Zutat mehrfach in der Liste (Wasser für die Soße und Wasser für die Nudeln),
+ * gehört zu einem Schritt nur der passende Eintrag: der, dessen Zweck („Nudeln“) im Schritt steht,
+ * sonst der ohne Zweck. Lässt sich das nicht klären, keiner, statt die Mengen zu addieren.
+ */
+function eindeutig(treffer, schrittNorm) {
+  const gruppen = new Map();
+  for (const t of treffer) gruppen.set(t[0].gleich, [...(gruppen.get(t[0].gleich) ?? []), t]);
+  const ergebnis = [];
+  for (const g of gruppen.values()) {
+    if (g.length === 1) { ergebnis.push(g[0]); continue; }
+    const mitZweck = g.filter(([i]) => i.kontext.some((k) => schrittNorm.includes(k)));
+    const ohneZweck = g.filter(([i]) => !i.kontext.length);
+    const wahl = mitZweck.length ? mitZweck : ohneZweck;
+    if (wahl.length === 1) ergebnis.push(wahl[0]);
+  }
+  return ergebnis;
 }
 
 /** Wie gut passt ein Wort aus dem Schritt zur Zutat? 2 = gleich, 1 = Teil eines Wortes, 0 = gar nicht. */
@@ -61,6 +86,7 @@ export function schrittTeile(schritt, zutaten = [], faktor = 1) {
 }
 
 function durchgang(schritt, infos, faktor, schonDa) {
+  const schrittNorm = normName(schritt);
   const gezeigt = new Set(schonDa);
   const imText = new Set();
   const erwaehnt = new Set();
@@ -94,7 +120,7 @@ function durchgang(schritt, infos, faktor, schonDa) {
       const davor = mengeDavor;
       mengeDavor = false;
       if (STOPP.has(wort)) continue;
-      const treffer = infos.map((i) => [i, passt(wort, i)]).filter(([, p]) => p > 0);
+      const treffer = eindeutig(infos.map((i) => [i, passt(wort, i)]).filter(([, p]) => p > 0), schrittNorm);
       if (!treffer.length) continue;
       const beste = Math.max(...treffer.map(([, p]) => p));
       const neu = treffer.filter(([i, p]) => p === beste && !gezeigt.has(i));

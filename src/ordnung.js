@@ -99,7 +99,8 @@ export const ABTEILUNG_SONST = 'Sonstiges';
 const PRUEF_REIHENFOLGE = [...ABTEILUNGEN].sort((a, b) => a.pruefen - b.pruefen);
 
 /** Zutaten, die man nicht kauft. */
-export const nichtKaufen = (name) => ['wasser', 'leitungswasser', 'eiswasser', 'heißes wasser', 'warmes wasser'].includes(normName(name));
+export const nichtKaufen = (name) => ['wasser', 'leitungswasser', 'eiswasser', 'heißes wasser', 'warmes wasser']
+  .includes(normName((name ?? '').replace(/\(.*?\)/g, ' ').replace(/,.*$/, '')));
 
 // Kurze Wörter nur als ganzes Wort, sonst steckt „ei“ in „Eisbergsalat“ oder „Salbei“.
 // „öl“ und „mus“ dürfen ein Wort beenden (Sesamöl, Erdnussmus).
