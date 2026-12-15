@@ -81,9 +81,9 @@ h3 { font-size: 18px; margin-bottom: 6px; }
   overflow: hidden; /* der Surfer fährt seitlich raus, ohne dass die Seite breiter wird */
 }
 .kopf { /* Unterkante als Welle ausschneiden: Was man scrollt, verschwindet hinter der Welle */
-  --welle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 8 C15 0 30 0 45 6 S75 14 90 7 S112 1 120 5 V0 H0Z' fill='%23000'/%3E%3C/svg%3E");
-  -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 13px) no-repeat, var(--welle) left bottom / 120px 14px repeat-x;
-  mask: linear-gradient(#000, #000) top / 100% calc(100% - 13px) no-repeat, var(--welle) left bottom / 120px 14px repeat-x;
+  /* Die Welle läuft: --welle-x setzt main.js */
+  -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 17px) no-repeat, var(--welle) var(--welle-x, 0px) 100% / 360px 18px repeat-x;
+  mask: linear-gradient(#000, #000) top / 100% calc(100% - 17px) no-repeat, var(--welle) var(--welle-x, 0px) 100% / 360px 18px repeat-x;
 }
 .kopf-titel {
   text-align: center;
@@ -263,7 +263,16 @@ body.ohne-leiste .inhalt { padding-bottom: calc(env(safe-area-inset-bottom) + 12
 }
 .abend-frei { background: rgba(255, 255, 255, 0.45); border-style: dashed; box-shadow: none; }
 .abend-vorbei { opacity: 0.7; }
-.abend-heute { border: 3px solid var(--koralle); box-shadow: 0 5px 0 #f6c2b7; }
+.abend-heute { border: 2px solid #f8d2c4; box-shadow: 0 5px 0 #f6c2b7; padding-top: 38px; }
+/* Heute steht unter einem Sonnenschirm: Streifen mit Bogenkante oben in der Karte */
+.abend-heute::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 24px;
+  border-radius: calc(var(--rund-karte) - 2px) calc(var(--rund-karte) - 2px) 0 0;
+  background: repeating-linear-gradient(90deg, var(--koralle) 0 30px, #fff4e4 30px 60px);
+  -webkit-mask: linear-gradient(#000, #000) top / 100% 10px no-repeat, radial-gradient(circle 15px at 15px 9px, #000 97%, transparent 100%) 0 0 / 30px 24px repeat-x;
+  mask: linear-gradient(#000, #000) top / 100% 10px no-repeat, radial-gradient(circle 15px at 15px 9px, #000 97%, transparent 100%) 0 0 / 30px 24px repeat-x;
+  pointer-events: none;
+}
 
 .abend-tag { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .wochentag {
@@ -1206,11 +1215,17 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
 .wellen-flut svg {
   position: absolute; top: 0; left: 0; height: 100%; width: 130vw;
   transform: translateX(-130vw);
-  animation: wellen-flut 1.35s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+  animation: wellen-flut 2.8s cubic-bezier(0.4, 0.1, 0.4, 1) forwards;
 }
 @keyframes wellen-flut {
   to { transform: translateX(100vw); }
 }
+/* Schaumkronen: runde Tupfen entlang der Kante, die leicht wandern */
+.wellen-flut .schaum { fill: none; stroke: #fff; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wellen-flut .schaum-weich { stroke-width: 22; stroke-opacity: 0.3; }
+.wellen-flut .schaum-gross { stroke-width: 17; stroke-opacity: 0.8; stroke-dasharray: 0 13 0 7 0 24 0 10 0 17; animation: schaum 2.8s linear forwards; }
+.wellen-flut .schaum-klein { stroke-width: 8; stroke-opacity: 0.95; stroke-dasharray: 0 6 0 19 0 9 0 13; stroke-dashoffset: 5; animation: schaum 2.8s linear reverse forwards; }
+@keyframes schaum { to { stroke-dashoffset: -60; } }
 @media (prefers-reduced-motion: reduce) {
   .wellen-flut svg { animation: wellen-blenden 0.8s ease forwards; transform: none; width: 100vw; opacity: 0; }
   @keyframes wellen-blenden { 40% { opacity: 0.5; } to { opacity: 0; } }

@@ -69,7 +69,7 @@ export default function einstellungen(el, ctx) {
           type: 'button', class: 'segment-knopf wahl', 'aria-pressed': String(wellentonAn() === wert),
           onclick: () => { setzeWellenton(wert); ctx.render(); },
         }, text))),
-      h('p', { class: 'hinweis klein' }, 'Ist das Handy auf lautlos, bleibt es still.'),
+      h('p', { class: 'hinweis klein' }, 'Ist das Handy auf lautlos, bleibt es still. Rauschen: „Nauset Beach“ von Groov3, CC BY-SA 4.0 (Wikimedia Commons).'),
       h('p', { class: 'hinweis version' }, `Version vom ${__VERSION__}`),
     ),
   );

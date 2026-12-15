@@ -65,17 +65,18 @@ export function ziehenZumAktualisieren(aktualisieren) {
     const flut = wellenFlut();
     const [ergebnis] = await Promise.all([
       aktualisieren().catch(() => 'fehler'),
-      new Promise((r) => setTimeout(r, 650)), // die Welle deckt gerade den Bildschirm
+      new Promise((r) => setTimeout(r, 1300)), // die Welle deckt gerade den Bildschirm
     ]);
     if (ergebnis === 'neu') { location.reload(); return; }
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 1500));
     flut.remove();
     laeuft = false;
   }
 }
 
-/** Eine Welle läuft einmal von links nach rechts über den Bildschirm. */
+/** Eine Welle rollt gemächlich von links nach rechts über den Bildschirm, vorne mit Schaumkronen. */
 function wellenFlut() {
+  const kante = 'M82 0 C93 9 84 22 94 34 C103 46 86 58 95 71 C102 82 89 92 92 100';
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
@@ -83,66 +84,49 @@ function wellenFlut() {
   svg.innerHTML = `
     <defs><linearGradient id="flut-farbe" x1="0" x2="1">
       <stop offset="0" stop-color="#00808d" stop-opacity="0"/>
-      <stop offset="0.45" stop-color="#14b8b8" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#2fd3cf" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#14b8b8" stop-opacity="0.5"/>
+      <stop offset="0.93" stop-color="#3fd6d0" stop-opacity="0.82"/>
+      <stop offset="1" stop-color="#bff3ee" stop-opacity="0.95"/>
     </linearGradient></defs>
-    <path d="M0 0 H82 C93 9 84 22 94 34 C103 46 86 58 95 71 C102 82 89 92 92 100 H0 Z" fill="url(#flut-farbe)"/>
-    <path d="M82 0 C93 9 84 22 94 34 C103 46 86 58 95 71 C102 82 89 92 92 100" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-dasharray="7 4"/>`;
+    <path d="${kante} H0 V0 Z" fill="url(#flut-farbe)"/>
+    <path class="schaum schaum-weich" d="${kante}"/>
+    <path class="schaum schaum-gross" d="${kante}"/>
+    <path class="schaum schaum-klein" d="${kante}"/>`;
   const el = h('div', { class: 'wellen-flut', 'aria-hidden': 'true' }, svg);
   document.body.append(el);
   return el;
 }
 
 let ac = null;
-/** Kurzes Wellenrauschen: anschwellen, brechen, auslaufen. Nur aus Rauschen gebaut, ohne Tondatei. */
-function wellenRauschen() {
+let rauschen = null; // die geladene Aufnahme
+const TONDATEI = `${import.meta.env.BASE_URL}welle.m4a`;
+
+/** Lädt die Aufnahme einmal vor, damit sie beim Loslassen gleich da ist. */
+export function wellenTonVorladen() {
+  if (rauschen || !wellentonAn()) return;
+  rauschen = fetch(TONDATEI).then((r) => r.arrayBuffer()).catch(() => null);
+}
+
+/**
+ * Eine echte, ruhig auslaufende Welle (Aufnahme vom Nauset Beach, „Groov3“, CC BY-SA 4.0,
+ * Wikimedia Commons, gekürzt und ein- und ausgeblendet).
+ */
+async function wellenRauschen() {
   try {
     // iPhone: „ambient“ hält sich an den Stummschalter
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';
     ac ??= new (window.AudioContext || window.webkitAudioContext)();
-    ac.resume();
-    const t = ac.currentTime + 0.02;
-    const dauer = 2;
-    const rate = ac.sampleRate;
-
-    // Tiefes Rauschen: die Welle rollt an
-    const tief = ac.createBuffer(1, rate * dauer, rate);
-    const d = tief.getChannelData(0);
-    let letzter = 0;
-    for (let i = 0; i < d.length; i++) {
-      letzter = (letzter + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-      d[i] = letzter * 3.5;
-    }
-    const rollen = ac.createBufferSource();
-    rollen.buffer = tief;
-    const filter = ac.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(250, t);
-    filter.frequency.linearRampToValueAtTime(1800, t + 0.6);
-    filter.frequency.exponentialRampToValueAtTime(300, t + dauer);
+    ac.resume(); // muss im Tipp passieren, deshalb vor dem Warten
+    wellenTonVorladen();
+    const daten = await rauschen;
+    if (!daten) return;
+    if (!(daten instanceof AudioBuffer)) rauschen = Promise.resolve(await ac.decodeAudioData(daten.slice(0)));
+    const puffer = await rauschen;
+    const quelle = ac.createBufferSource();
+    quelle.buffer = puffer;
     const laut = ac.createGain();
-    laut.gain.setValueAtTime(0.0001, t);
-    laut.gain.exponentialRampToValueAtTime(0.45, t + 0.55);
-    laut.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
-    rollen.connect(filter).connect(laut).connect(ac.destination);
-    rollen.start(t);
-    rollen.stop(t + dauer);
-
-    // Helles Zischen: die Welle bricht
-    const hell = ac.createBuffer(1, rate * 1.3, rate);
-    const z = hell.getChannelData(0);
-    for (let i = 0; i < z.length; i++) z[i] = Math.random() * 2 - 1;
-    const gischt = ac.createBufferSource();
-    gischt.buffer = hell;
-    const hoch = ac.createBiquadFilter();
-    hoch.type = 'highpass';
-    hoch.frequency.value = 1800;
-    const zisch = ac.createGain();
-    zisch.gain.setValueAtTime(0.0001, t + 0.45);
-    zisch.gain.exponentialRampToValueAtTime(0.16, t + 0.62);
-    zisch.gain.exponentialRampToValueAtTime(0.0001, t + 1.75);
-    gischt.connect(hoch).connect(zisch).connect(ac.destination);
-    gischt.start(t + 0.45);
-    gischt.stop(t + 1.75);
+    laut.gain.value = 0.8;
+    quelle.connect(laut).connect(ac.destination);
+    quelle.start();
   } catch { /* ohne Ton geht es auch */ }
 }

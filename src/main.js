@@ -17,7 +17,7 @@ import einstellungen from './ansichten/einstellungen.js';
 import { willkommen } from './willkommen.js';
 import nachrichtenSeite from './ansichten/nachrichten.js';
 import { neueNachrichtenZeigen } from './nachrichten.js';
-import { ziehenZumAktualisieren } from './aktualisieren.js';
+import { ziehenZumAktualisieren, wellenTonVorladen } from './aktualisieren.js';
 import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
 const TABS = [
@@ -91,57 +91,71 @@ window.addEventListener('popstate', (e) => {
   render();
 });
 
-// Kleiner Windsurfer, der auf der Welle reitet. Position und Neigung hängen an der Uhr,
-// damit er beim Wechseln der Seite nicht von vorn losfährt.
+// Die Welle unten am Kopf: weiche Sinus-Wellen mit unterschiedlich hohen Kämmen, die langsam
+// nach links laufen. Der Windsurfer reitet darauf (Höhe und Neigung geglättet) und springt
+// ab und zu über einen Kamm, der ihm entgegenkommt. Alles hängt an der Uhr, damit beim
+// Wechseln der Seite nichts von vorn losfährt.
+const WELLE_BREITE = 360; // eine Kachel, danach wiederholt sie sich
+const WELLE_HOEHE = 18; // so hoch ist der Wellenstreifen unten am Kopf
+const WELLE_TEMPO = 26; // px pro Sekunde nach links
 const SURFER_RUNDE = 64; // Sekunden für hin und zurück
 const SURFER_GROESSE = 36;
-// Die Wasserlinie: dieselbe Kurve wie die Welle unten am Kopf (Kachel 120 × 14 px)
-const WELLE_PUNKTE = (() => {
-  const teile = [
-    [[0, 8], [15, 0], [30, 0], [45, 6]],
-    [[45, 6], [60, 12], [75, 14], [90, 7]],
-    [[90, 7], [105, 0], [112, 1], [120, 5]],
-  ];
-  const punkte = [];
-  for (const [a, b, c, d] of teile) {
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      const m = 1 - t;
-      punkte.push([
-        m ** 3 * a[0] + 3 * m * m * t * b[0] + 3 * m * t * t * c[0] + t ** 3 * d[0],
-        m ** 3 * a[1] + 3 * m * m * t * b[1] + 3 * m * t * t * c[1] + t ** 3 * d[1],
-      ]);
-    }
-  }
-  return punkte;
+const welleY = (x) => {
+  const w = (2 * Math.PI * x) / WELLE_BREITE;
+  return 9 + 4.2 * Math.sin(2 * w) + 2.6 * Math.sin(w + 0.8) + 1 * Math.sin(3 * w + 2);
+};
+// Die Welle als Maske für den Kopf (oben sichtbar, unter der Linie durchsichtig)
+(() => {
+  let d = `M0 ${welleY(0).toFixed(2)}`;
+  for (let x = 3; x <= WELLE_BREITE; x += 3) d += ` L${x} ${welleY(x).toFixed(2)}`;
+  d += ` V0 H0Z`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${WELLE_BREITE}' height='${WELLE_HOEHE}' viewBox='0 0 ${WELLE_BREITE} ${WELLE_HOEHE}' preserveAspectRatio='none'><path d='${d}' fill='#000'/></svg>`;
+  document.documentElement.style.setProperty('--welle', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
 })();
-function wasserHoehe(x) {
-  const k = ((x % 120) + 120) % 120;
-  const i = WELLE_PUNKTE.findIndex((p) => p[0] >= k);
-  if (i <= 0) return WELLE_PUNKTE[0][1];
-  const [x0, y0] = WELLE_PUNKTE[i - 1];
-  const [x1, y1] = WELLE_PUNKTE[i];
-  return y0 + ((y1 - y0) * (k - x0)) / ((x1 - x0) || 1);
-}
-function surferBewegen() {
-  const el = document.querySelector('.surfer');
-  const kopf = el?.parentElement;
-  if (el && kopf) {
-    const breite = kopf.clientWidth;
-    const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t = ((Date.now() / 1000) % SURFER_RUNDE) / SURFER_RUNDE;
+
+const surferZustand = { y: null, winkel: 0, zuletzt: 0, sprungAb: 0, naechsterSprung: 0 };
+function surferBewegen(jetztMs) {
+  const kopfEl = document.querySelector('.kopf');
+  const el = kopfEl?.querySelector('.surfer');
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sek = Date.now() / 1000;
+  const versatz = ruhig ? 0 : (sek * WELLE_TEMPO) % WELLE_BREITE;
+  if (kopfEl) kopfEl.style.setProperty('--welle-x', `${(-versatz).toFixed(1)}px`);
+  if (el) {
+    const z = surferZustand;
+    const dt = Math.min(0.1, (jetztMs - (z.zuletzt || jetztMs)) / 1000);
+    z.zuletzt = jetztMs;
+    const breite = kopfEl.clientWidth;
+    const hoehe = kopfEl.clientHeight;
+    const t = (sek % SURFER_RUNDE) / SURFER_RUNDE;
     const hin = t < 0.5;
     const anteil = hin ? t * 2 : (1 - t) * 2;
-    // sanft anfahren und abbremsen
     const weich = 0.75 * anteil + 0.25 * (1 - Math.cos(anteil * Math.PI)) / 2;
     const x = ruhig ? 30 : -SURFER_GROESSE + weich * (breite + SURFER_GROESSE * 2);
     const mitte = x + SURFER_GROESSE / 2;
-    // Wasserlinie unter dem Brett, Neigung aus links und rechts vom Brett
-    const hoehe = kopf.clientHeight;
-    const y = (px) => hoehe - 14 + wasserHoehe(px);
-    const neigung = Math.atan2(y(mitte + 10) - y(mitte - 10), 20) * (180 / Math.PI);
-    const oben = y(mitte) - SURFER_GROESSE + 4; // Brett taucht ein kleines Stück ein
-    el.style.transform = `translate(${x.toFixed(1)}px, ${oben.toFixed(1)}px) rotate(${(neigung * 0.8).toFixed(1)}deg) scaleX(${hin || ruhig ? 1 : -1})`;
+    const wasser = (px) => hoehe - WELLE_HOEHE + welleY(px + versatz);
+    // Ziel: Brett auf dem Wasser, Neigung über die Brettlänge gemessen
+    const zielY = Math.min(wasser(mitte - 11), wasser(mitte), wasser(mitte + 11)); // liegt oben auf
+    const zielWinkel = Math.atan2(wasser(mitte + 13) - wasser(mitte - 13), 26) * (180 / Math.PI) * 0.7;
+    // sanft nachziehen statt hoppeln
+    const k = z.y == null || ruhig ? 1 : 1 - Math.exp(-dt / 0.18);
+    z.y = z.y == null ? zielY : z.y + (zielY - z.y) * k;
+    z.winkel += (zielWinkel - z.winkel) * k;
+    // Sprung: oben auf einem hohen Kamm, ab und zu
+    let hub = 0;
+    let kipp = 0;
+    const sprungDauer = 1.1;
+    if (!ruhig && sek - z.sprungAb < sprungDauer) {
+      const p = (sek - z.sprungAb) / sprungDauer;
+      hub = 15 * Math.sin(Math.PI * p);
+      kipp = -14 * Math.sin(2 * Math.PI * p);
+    } else if (!ruhig && sek > z.naechsterSprung && welleY(mitte + versatz) < 3.2 && x > 10 && x < breite - 46) {
+      z.sprungAb = sek;
+      z.naechsterSprung = sek + 9 + Math.random() * 14;
+    }
+    const oben = z.y - SURFER_GROESSE + 2 - hub; // Brett liegt im Wasser, nicht darunter
+    const richtung = hin || ruhig ? 1 : -1;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${oben.toFixed(1)}px) rotate(${(z.winkel + richtung * kipp).toFixed(1)}deg) scaleX(${richtung})`;
   }
   requestAnimationFrame(surferBewegen);
 }
@@ -306,6 +320,7 @@ async function start() {
   gestartet = true;
   db.beiAenderung(render);
   ziehenZumAktualisieren(aktualisieren);
+  setTimeout(wellenTonVorladen, 3000);
   db.beiFehler((e) => toast(`Nicht gespeichert: ${e.message}`, 'fehler'));
   document.addEventListener('visibilitychange', abgleichen);
   setInterval(abgleichen, 30000);
