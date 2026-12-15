@@ -17,6 +17,7 @@ import einstellungen from './ansichten/einstellungen.js';
 import { willkommen } from './willkommen.js';
 import nachrichtenSeite from './ansichten/nachrichten.js';
 import { neueNachrichtenZeigen } from './nachrichten.js';
+import { ziehenZumAktualisieren } from './aktualisieren.js';
 import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
 const TABS = [
@@ -90,9 +91,62 @@ window.addEventListener('popstate', (e) => {
   render();
 });
 
-// Kleiner Windsurfer, der über die Welle fährt. Die Startzeit hängt an der Uhr,
-// damit er beim Wechseln der Seite nicht jedes Mal von vorn losfährt.
+// Kleiner Windsurfer, der auf der Welle reitet. Position und Neigung hängen an der Uhr,
+// damit er beim Wechseln der Seite nicht von vorn losfährt.
 const SURFER_RUNDE = 64; // Sekunden für hin und zurück
+const SURFER_GROESSE = 36;
+// Die Wasserlinie: dieselbe Kurve wie die Welle unten am Kopf (Kachel 120 × 14 px)
+const WELLE_PUNKTE = (() => {
+  const teile = [
+    [[0, 8], [15, 0], [30, 0], [45, 6]],
+    [[45, 6], [60, 12], [75, 14], [90, 7]],
+    [[90, 7], [105, 0], [112, 1], [120, 5]],
+  ];
+  const punkte = [];
+  for (const [a, b, c, d] of teile) {
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const m = 1 - t;
+      punkte.push([
+        m ** 3 * a[0] + 3 * m * m * t * b[0] + 3 * m * t * t * c[0] + t ** 3 * d[0],
+        m ** 3 * a[1] + 3 * m * m * t * b[1] + 3 * m * t * t * c[1] + t ** 3 * d[1],
+      ]);
+    }
+  }
+  return punkte;
+})();
+function wasserHoehe(x) {
+  const k = ((x % 120) + 120) % 120;
+  const i = WELLE_PUNKTE.findIndex((p) => p[0] >= k);
+  if (i <= 0) return WELLE_PUNKTE[0][1];
+  const [x0, y0] = WELLE_PUNKTE[i - 1];
+  const [x1, y1] = WELLE_PUNKTE[i];
+  return y0 + ((y1 - y0) * (k - x0)) / ((x1 - x0) || 1);
+}
+function surferBewegen() {
+  const el = document.querySelector('.surfer');
+  const kopf = el?.parentElement;
+  if (el && kopf) {
+    const breite = kopf.clientWidth;
+    const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t = ((Date.now() / 1000) % SURFER_RUNDE) / SURFER_RUNDE;
+    const hin = t < 0.5;
+    const anteil = hin ? t * 2 : (1 - t) * 2;
+    // sanft anfahren und abbremsen
+    const weich = 0.75 * anteil + 0.25 * (1 - Math.cos(anteil * Math.PI)) / 2;
+    const x = ruhig ? 30 : -SURFER_GROESSE + weich * (breite + SURFER_GROESSE * 2);
+    const mitte = x + SURFER_GROESSE / 2;
+    // Wasserlinie unter dem Brett, Neigung aus links und rechts vom Brett
+    const hoehe = kopf.clientHeight;
+    const y = (px) => hoehe - 14 + wasserHoehe(px);
+    const neigung = Math.atan2(y(mitte + 10) - y(mitte - 10), 20) * (180 / Math.PI);
+    const oben = y(mitte) - SURFER_GROESSE + 4; // Brett taucht ein kleines Stück ein
+    el.style.transform = `translate(${x.toFixed(1)}px, ${oben.toFixed(1)}px) rotate(${(neigung * 0.8).toFixed(1)}deg) scaleX(${hin || ruhig ? 1 : -1})`;
+  }
+  requestAnimationFrame(surferBewegen);
+}
+requestAnimationFrame(surferBewegen);
+
 function surfer() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -106,9 +160,7 @@ function surfer() {
     <circle cx="10.6" cy="13.4" r="2.3" fill="#17384a"/>
     <path d="M10.8 15.8 L11.8 24.5 M11.8 24.5 L9 32.6 M11.8 24.5 L14.6 32.6 M11.2 18 L15.5 20" stroke="#17384a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
     <path d="M3 33.2 Q20 36.4 37.5 32.4 Q37 35.4 33 36 Q19 38.2 4.6 35.6 Q2.6 35 3 33.2 Z" fill="#fff"/>`;
-  const fahrt = h('span', { class: 'surfer', style: `animation-delay: -${((Date.now() / 1000) % SURFER_RUNDE).toFixed(1)}s` },
-    h('span', { class: 'surfer-wippen' }, svg));
-  return fahrt;
+  return h('span', { class: 'surfer' }, svg);
 }
 
 function kopf(def) {
@@ -120,9 +172,9 @@ function kopf(def) {
     h('span', { class: 'kopf-titel' }, def.titel ?? ''),
     // Die Sonne ist der Knopf zu den Einstellungen
     aufEinstellungen
-      ? h('span', { class: 'kopf-sonne-platz' }, h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }))
+      ? h('span', { class: 'kopf-sonne-platz' }, h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }, icon('einstellungen', 20)))
       : h('button', { type: 'button', class: 'kopf-sonne-knopf', 'aria-label': 'Einstellungen', onclick: () => navigiere('einstellungen') },
-        h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' })),
+        h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }, icon('einstellungen', 20))),
     surfer(),
   );
 }
@@ -186,6 +238,24 @@ async function abgleichen() {
   } catch { /* offline: beim nächsten Mal */ }
 }
 
+/**
+ * Ziehen zum Aktualisieren: Gibt es eine neue Version der App, lädt die Seite neu.
+ * Sonst nur die Daten frisch holen und die Ansicht bleibt, wo sie ist.
+ */
+async function aktualisieren() {
+  const skript = (text) => text?.match(/assets\/index-[\w-]+\.js/)?.[0];
+  try {
+    const html = await fetch(location.pathname, { cache: 'no-store' }).then((r) => r.text());
+    const neu = skript(html);
+    const alt = skript([...document.scripts].map((s) => s.src).join(' '));
+    if (neu && alt && neu !== alt) return 'neu';
+  } catch { /* offline: nur Daten versuchen */ }
+  await db.ladeAlles();
+  render();
+  toast('Aktualisiert.', 'ok');
+  return 'daten';
+}
+
 // ── Start ──────────────────────────────────────────────────
 
 function startBild(titel, text, ...inhalt) {
@@ -235,6 +305,7 @@ async function start() {
   if (gestartet) return;
   gestartet = true;
   db.beiAenderung(render);
+  ziehenZumAktualisieren(aktualisieren);
   db.beiFehler((e) => toast(`Nicht gespeichert: ${e.message}`, 'fehler'));
   document.addEventListener('visibilitychange', abgleichen);
   setInterval(abgleichen, 30000);

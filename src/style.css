@@ -111,37 +111,24 @@ h3 { font-size: 18px; margin-bottom: 6px; }
   border: 0; border-radius: 50%; background: none; padding: 0;
 }
 .kopf-sonne {
-  width: 30px; height: 30px; border-radius: 50%;
+  width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; color: #8a4f00; /* Zahnrad in der Sonne */
   background: radial-gradient(circle, #ffd46b 0 45%, var(--mango) 46% 100%);
   box-shadow: 0 0 0 4px rgba(255, 214, 107, 0.35), 0 0 0 9px rgba(255, 214, 107, 0.15);
   transition: transform 0.2s;
 }
-.kopf-sonne-knopf:active .kopf-sonne { transform: scale(0.88) rotate(20deg); }
+.kopf-sonne-knopf:active .kopf-sonne { transform: scale(0.88) rotate(30deg); }
+.kopf-sonne .icon { stroke-width: 2.2; }
 .kopf-sonne-knopf:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .kopf-sonne-platz .kopf-sonne { box-shadow: 0 0 0 4px rgba(255, 214, 107, 0.5), 0 0 0 10px rgba(255, 214, 107, 0.25), 0 0 0 16px rgba(255, 214, 107, 0.1); }
 
-/* Windsurfer auf der Welle */
+/* Windsurfer auf der Welle (Position und Neigung setzt main.js) */
 .surfer {
-  position: absolute; left: 0; bottom: 4px; width: 36px; height: 36px;
-  pointer-events: none; z-index: 0;
-  animation: surfer-fahrt 64s linear infinite;
+  position: absolute; left: 0; top: 0; width: 36px; height: 36px;
+  pointer-events: none; z-index: 0; transform-origin: 50% 92%;
+  will-change: transform;
 }
-.surfer-wippen { display: block; width: 100%; height: 100%; animation: surfer-wippen 2.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 .surfer svg { display: block; width: 100%; height: 100%; }
-@keyframes surfer-fahrt {
-  0% { transform: translateX(-36px) scaleX(1); }
-  49.99% { transform: translateX(calc(100vw + 6px)) scaleX(1); }
-  50% { transform: translateX(calc(100vw + 6px)) scaleX(-1); }
-  100% { transform: translateX(-36px) scaleX(-1); }
-}
-@keyframes surfer-wippen {
-  from { transform: translateY(0) rotate(-2deg); }
-  to { transform: translateY(-2px) rotate(3deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .surfer { animation: none; transform: translateX(14px); }
-  .surfer-wippen { animation: none; }
-}
 
 .demo-hinweis {
   margin: 0;
@@ -1197,4 +1184,34 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   width: 40px; height: 40px; border-radius: 50%; border: 0; background: none;
   color: var(--leise); font-size: 26px; line-height: 1;
+}
+
+/* Ziehen zum Aktualisieren */
+.zieh-anzeige {
+  position: fixed; left: 50%; z-index: 9; /* unter dem Kopf: taucht unter der Welle auf */
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px 8px 10px; border-radius: 999px;
+  background: var(--muschel); color: var(--lagune); font-weight: 750; font-size: 14px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(23, 56, 74, 0.16);
+  transform: translate(-50%, var(--zug, 0px));
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.zieh-anzeige.sichtbar { opacity: 1; }
+.zieh-anzeige.bereit { background: var(--lagune); color: #fff; }
+.zieh-anzeige .icon { transition: transform 0.05s linear; }
+.wellen-flut {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden;
+}
+.wellen-flut svg {
+  position: absolute; top: 0; left: 0; height: 100%; width: 130vw;
+  transform: translateX(-130vw);
+  animation: wellen-flut 1.35s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+@keyframes wellen-flut {
+  to { transform: translateX(100vw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wellen-flut svg { animation: wellen-blenden 0.8s ease forwards; transform: none; width: 100vw; opacity: 0; }
+  @keyframes wellen-blenden { 40% { opacity: 0.5; } to { opacity: 0; } }
 }

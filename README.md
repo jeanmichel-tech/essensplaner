@@ -2,7 +2,7 @@
 
 Unser Wochenplan fürs Abendessen, für zwei Handys. Eine statische Web-App (GitHub Pages), die gemeinsamen Daten liegen in Supabase (Free-Tier). Keine Anmeldung, kein KI-Aufruf: Vorschläge kommen aus festen Regeln, Claude ist nur über die Zwischenablage angebunden.
 
-**Bereiche:** Woche · Einkauf · Vorrat · Rezepte · Log, dazu Einstellungen (die Sonne oben rechts).
+**Bereiche:** Woche · Einkauf · Vorrat · Rezepte · Log, dazu Einstellungen (die Sonne mit dem Zahnrad oben rechts). Ganz oben nach unten ziehen und loslassen aktualisiert alles, auch auf eine neue Version der App: Eine Welle rollt über den Bildschirm, mit kurzem Rauschen (in den Einstellungen abschaltbar, bei lautlos still).
 
 ---
 

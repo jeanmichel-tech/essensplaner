@@ -1,6 +1,7 @@
 import { h, knopf, toast, personWahl, personen as lokalePersonen } from '../ui.js';
 import { istVerwalter, setzeVerwalter } from '../nachrichten.js';
 import { demoModus, ladeAlles } from '../db.js';
+import { wellentonAn, setzeWellenton } from '../aktualisieren.js';
 
 export default function einstellungen(el, ctx) {
   const bekannt = [...ctx.daten.bewertungen.map((b) => b.person), ...ctx.daten.wochenplan.map((p) => p.fuer)];
@@ -61,6 +62,14 @@ export default function einstellungen(el, ctx) {
       knopf('Jetzt neu laden', async () => {
         try { await ladeAlles(); ctx.render(); toast('Aktualisiert.', 'ok'); } catch (e) { toast(`Laden fehlgeschlagen: ${e.message}`, 'fehler'); }
       }, 'zweit'),
+      h('p', { class: 'hinweis' }, 'Oder auf jeder Seite ganz oben nach unten ziehen und loslassen: Dann rollt eine Welle drüber und alles ist frisch, auch eine neue Version der App.'),
+      h('span', { class: 'person-fisch-titel' }, 'Wellenrauschen beim Aktualisieren'),
+      h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Wellenrauschen' },
+        [[true, 'An'], [false, 'Aus']].map(([wert, text]) => h('button', {
+          type: 'button', class: 'segment-knopf wahl', 'aria-pressed': String(wellentonAn() === wert),
+          onclick: () => { setzeWellenton(wert); ctx.render(); },
+        }, text))),
+      h('p', { class: 'hinweis klein' }, 'Ist das Handy auf lautlos, bleibt es still.'),
       h('p', { class: 'hinweis version' }, `Version vom ${__VERSION__}`),
     ),
   );
