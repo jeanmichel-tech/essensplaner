@@ -1,4 +1,5 @@
-import { h, knopf, toast, GERAETE, ich, ichFisch } from '../ui.js';
+import { h, knopf, toast, GERAETE, ich, ichFisch, meineKi } from '../ui.js';
+import { anKiSchicken, kiHinweis } from '../ki.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { fischErkannt } from '../regeln.js';
@@ -163,7 +164,7 @@ export default function rezeptForm(el, ctx) {
 }
 
 /**
- * Prompt für Claude. Anzahl per Plus/Minus: bei 1 ein Rezept genau nach Wunsch,
+ * Prompt für die eigene KI. Anzahl per Plus/Minus: bei 1 ein Rezept genau nach Wunsch,
  * ab 2 mehrere passende Rezepte für die Sammlung. Antwort kommt über „Antwort einfügen“ zurück.
  */
 function promptBlock(ctx) {
@@ -180,7 +181,7 @@ function promptBlock(ctx) {
     h('input', { type: 'checkbox', checked: wahl.kontext, onchange: (e) => { wahl.kontext = e.target.checked; } }),
     h('span', {}, 'Vorrat und vorhandene Rezepte mitschicken, damit nichts doppelt wird'),
   );
-  const mehrHinweis = h('p', { class: 'claude-klein' }, 'Eure vorhandenen Rezepte und Bewertungen gehen mit, damit Claude nichts doppelt vorschlägt und euren Geschmack trifft.');
+  const mehrHinweis = h('p', { class: 'claude-klein' }, 'Eure vorhandenen Rezepte und Bewertungen gehen mit, damit die KI nichts doppelt vorschlägt und euren Geschmack trifft.');
   const wert = h('span', { class: 'stepper-wert', 'aria-live': 'polite' });
   const minus = h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Ein Rezept weniger', onclick: () => setze(wahl.anzahl - 1) }, '−');
   const plus = h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Ein Rezept mehr', onclick: () => setze(wahl.anzahl + 1) }, '+');
@@ -200,24 +201,18 @@ function promptBlock(ctx) {
   }
   setze(wahl.anzahl);
 
-  async function erzeugen() {
+  function erzeugen() {
     const eins = wahl.anzahl === 1;
     if (eins && !wahl.wunsch.trim()) { toast('Schreib zuerst kurz, was du kochen möchtest.'); wunsch.focus(); return; }
     const text = eins
       ? einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, heute: heute() })
       : sammelText({ ...ctx.daten, anzahl: wahl.anzahl, wunsch: wahl.wunsch, fischName: ichFisch() ? ich() || null : null });
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
-      await navigator.clipboard.writeText(text);
-      toast('Prompt kopiert. In Claude einfügen, das JSON danach unter „Antwort einfügen“ zurückgeben.', 'ok');
-    } catch {
-      ctx.navigiere('claude', { modus: 'anzeigen', text });
-    }
+    anKiSchicken(meineKi(), text, { zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }) });
   }
 
   return h('section', { class: 'claude-block oben' },
-    h('h2', {}, 'Mit Claude'),
-    h('p', {}, 'Prompt kopieren, in Claude einfügen, das fertige JSON hier wieder einfügen.'),
+    h('h2', {}, 'Mit deiner KI'),
+    h('p', {}, 'Wunsch eintragen und an deine KI schicken. Das fertige JSON fügst du hier wieder ein.'),
     h('div', { class: 'claude-wahl' },
       h('span', { class: 'claude-label' }, 'Wie viele?'),
       h('div', { class: 'stepper claude-stepper', role: 'group', 'aria-label': 'Anzahl Rezepte' }, minus, wert, plus),
@@ -227,8 +222,9 @@ function promptBlock(ctx) {
       mehrHinweis,
     ),
     h('div', { class: 'knopf-stapel' },
-      knopf('Prompt erzeugen', erzeugen, 'primaer'),
+      knopf('An meine KI schicken', erzeugen, 'primaer'),
       knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte' }), 'zweit'),
+      kiHinweis(meineKi(), ctx, { hell: true }),
     ),
   );
 }

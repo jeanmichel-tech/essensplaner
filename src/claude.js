@@ -8,6 +8,10 @@ import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
 
+/** Markiert Rezepte, die eine KI geschrieben hat („von Claude“ ist der alte Name). */
+export const KI_TAG = 'von KI';
+export const KI_TAGS = [KI_TAG, 'von Claude'];
+
 /** Die sieben Küchen, eine davon steht immer als erster Tag am Rezept. */
 export const KUECHE_TAGS = KUECHEN.map((k) => k.tags[0]);
 
@@ -53,7 +57,7 @@ function rezeptZeile(r, bewertungen) {
  */
 export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fischName = null }) {
   const z = [];
-  z.push(`Hallo Claude, wir bauen uns eine Rezeptsammlung für unser Abendessen auf. Bitte erstelle uns ${anzahl} neue Rezepte, die es bei uns noch nicht gibt. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
+  z.push(`Hallo, wir bauen uns eine Rezeptsammlung für unser Abendessen auf. Bitte erstelle uns ${anzahl} neue Rezepte, die es bei uns noch nicht gibt. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
   z.push('');
   z.push('Was wir wollen:');
   z.push('- Alltagstaugliche Abendessen, abwechslungsreich (verschiedene Küchen, mal vegetarisch, mal mit Fleisch), die meisten in 20 bis 40 Minuten.');
@@ -203,7 +207,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   const fischTage = wochenTage.filter((d) => planVon(d)?.fisch_ok);
   const nurBekannt = modus === 'bekannt';
   const z = [];
-  z.push(`Hallo Claude, du planst unser Abendessen. Bitte schlag uns Gerichte für die Woche vom ${kurzDatum(wochenTage[0])} bis ${kurzDatum(wochenTage[6])}${wochenTage[6].slice(0, 4)} vor. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
+  z.push(`Hallo, du planst unser Abendessen. Bitte schlag uns Gerichte für die Woche vom ${kurzDatum(wochenTage[0])} bis ${kurzDatum(wochenTage[6])}${wochenTage[6].slice(0, 4)} vor. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
   z.push('');
   z.push('Was wir wollen:');
   z.push(`- ${MODI[modus] ?? MODI.neu}`);
@@ -336,7 +340,7 @@ function neuesRezept(e, nr) {
   const ersterTag = Array.isArray(e.tags) ? text120(e.tags[0], 40) : '';
   const kueche = KUECHE_TAGS.find((k) => normName(k) === normName(ersterTag));
   if (!kueche) return { fehler: `${name}: Der erste Tag muss die Küche sein (${KUECHE_TAGS.join(', ')}), ${ersterTag ? `nicht „${ersterTag}“` : 'es gibt aber keine Tags'}.` };
-  const tags = [...new Map([kueche, ...e.tags.slice(1), 'von Claude']
+  const tags = [...new Map([kueche, ...e.tags.slice(1).filter((t) => !KI_TAGS.includes(t)), KI_TAG]
     .map((t) => text120(t, 40)).filter(Boolean).map((t) => [normName(t), t])).values()].slice(0, 12);
   const dauer = parseInt(e.dauer_min, 10);
   const portionen = parseInt(e.portionen, 10);
@@ -489,7 +493,7 @@ function rezeptFuerKi(r) {
     portionen: r.portionen ?? HAUSHALT_PERSONEN,
     dauer_min: r.dauer_min ?? null,
     geraete: r.geraete ?? [],
-    tags: (r.tags ?? []).filter((t) => t !== 'von Claude'),
+    tags: (r.tags ?? []).filter((t) => !KI_TAGS.includes(t)),
     zutaten: (r.zutaten ?? []).map((z) => ({ menge: z.menge ?? '', name: z.name })),
     schritte: r.schritte ?? [],
   };
@@ -535,14 +539,14 @@ export function umschreibenEinlesen(text, alt) {
   if (!roh) return { ok: false, fehler: ['Im JSON steht kein Rezept. Erwartet wird {"rezept": {…}}.'] };
   const { rezept, fehler } = neuesRezept(roh, 'Rezept');
   if (fehler) return { ok: false, fehler: [fehler] };
-  const vonClaude = (alt.tags ?? []).includes('von Claude');
+  const vonKi = (alt.tags ?? []).find((t) => KI_TAGS.includes(t));
   const aenderung = {
     id: alt.id,
     titel: rezept.titel,
     portionen: rezept.portionen,
     dauer_min: rezept.dauer_min,
     geraete: rezept.geraete,
-    tags: rezept.tags.filter((t) => t !== 'von Claude').concat(vonClaude ? ['von Claude'] : []),
+    tags: rezept.tags.filter((t) => !KI_TAGS.includes(t)).concat(vonKi ? [vonKi] : []),
     zutaten: rezept.zutaten,
     schritte: rezept.schritte,
     quelle: rezept.quelle ?? alt.quelle ?? null,
@@ -570,7 +574,7 @@ function unterschiede(alt, neu) {
   const altS = alt.schritte ?? [];
   const geaendert = neu.schritte.filter((x, i) => x !== altS[i]).length + Math.max(0, altS.length - neu.schritte.length);
   if (geaendert) u.push(`Schritte: ${geaendert} von ${neu.schritte.length} geändert${altS.length !== neu.schritte.length ? ` (vorher ${altS.length})` : ''}`);
-  const t = (x) => (x ?? []).filter((y) => y !== 'von Claude').join(', ');
+  const t = (x) => (x ?? []).filter((y) => !KI_TAGS.includes(y)).join(', ');
   if (t(alt.tags) !== t(neu.tags)) u.push(`Tags: ${t(alt.tags) || '–'} → ${t(neu.tags) || '–'}`);
   return u;
 }

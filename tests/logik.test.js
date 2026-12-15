@@ -260,7 +260,7 @@ describe('Neue Rezepte von Claude', () => {
     expect(e.neueRezepte).toHaveLength(1); // Bolognese gibt es schon
     const g = e.neueRezepte[0];
     expect(g).toMatchObject({ id: 'neu-1', titel: 'Gnocchi-Pfanne mit Spinat', dauer_min: 25, geraete: ['Pfanne', 'Thermomix'], quelle: 'Cookidoo: Gnocchi' });
-    expect(g.tags).toEqual(['italienisch', 'schnell', 'von Claude']);
+    expect(g.tags).toEqual(['italienisch', 'schnell', 'von KI']);
     expect(g.zutaten[1]).toEqual({ menge: '200 g', name: 'Blattspinat' });
     expect(g.schritte[0]).toBe('Gnocchi braten (ca. 8 Min.): …');
     expect(e.eintraege).toEqual([
@@ -443,7 +443,7 @@ describe('Strenger Rezept-Import', () => {
   it('nimmt ein einzelnes gültiges Rezept an', () => {
     const e = lies(gut);
     expect(e.ok).toBe(true);
-    expect(e.neueRezepte[0]).toMatchObject({ titel: 'Pizzabrötchen', geraete: ['Ofen'], tags: ['italienisch', 'schnell', 'von Claude'] });
+    expect(e.neueRezepte[0]).toMatchObject({ titel: 'Pizzabrötchen', geraete: ['Ofen'], tags: ['italienisch', 'schnell', 'von KI'] });
   });
   it('lehnt fremde Geräte ab und speichert nichts', () => {
     const e = lies({ ...gut, geraete: ['Ofen', 'Wok'] });
@@ -606,5 +606,22 @@ describe('Rezept mit KI ändern', () => {
     const e = umschreibenEinlesen('{"rezept": {"titel": "X", "geraete": ["Wok"], "tags": ["italienisch"], "zutaten": ["1 Ei"], "schritte": ["x"]}}', alt);
     expect(e.ok).toBe(false);
     expect(e.fehler[0]).toMatch(/„Wok“ gibt es nicht/);
+  });
+});
+
+import { kiZiel, kiVon, LINK_MAX } from '../src/ki.js';
+
+describe('An meine KI schicken', () => {
+  it('baut den Link mit dem Prompt, wenn die KI das kann', () => {
+    expect(kiZiel(kiVon('claude'), 'Hallo & tschüss').url).toBe('https://claude.ai/new?q=Hallo%20%26%20tsch%C3%BCss');
+    expect(kiZiel(kiVon('chatgpt'), 'x')).toEqual({ url: 'https://chatgpt.com/?q=x', mitText: true });
+  });
+  it('öffnet bei zu langem Text nur einen neuen Chat', () => {
+    expect(kiZiel(kiVon('claude'), 'a'.repeat(LINK_MAX + 1))).toEqual({ url: 'https://claude.ai/new', mitText: false });
+  });
+  it('ohne Link-Unterstützung oder ohne KI: nur kopieren', () => {
+    expect(kiZiel(kiVon('gemini'), 'x')).toEqual({ url: 'https://gemini.google.com/app', mitText: false });
+    expect(kiZiel(kiVon('andere'), 'x')).toEqual({ url: null, mitText: false });
+    expect(kiZiel(null, 'x')).toEqual({ url: null, mitText: false });
   });
 });

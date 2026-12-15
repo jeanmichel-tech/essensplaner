@@ -1,4 +1,5 @@
-import { h, knopf, toast } from '../ui.js';
+import { h, knopf, toast, meineKi } from '../ui.js';
+import { anKiSchicken, kiHinweis } from '../ki.js';
 import { umschreibText, umschreibenEinlesen } from '../claude.js';
 
 /**
@@ -27,16 +28,12 @@ export default function umschreiben(el, ctx) {
   const fehlerBox = h('div', { class: 'fehler-box', role: 'alert', hidden: true });
   const vorschauBox = h('div', { class: 'umschreib-vorschau', hidden: true });
 
-  async function kopieren() {
+  function kopieren() {
     if (!wahl.wunsch.trim()) { toast('Schreib zuerst, was anders sein soll.'); wunsch.focus(); return; }
-    const text = umschreibText(rezept, wahl.wunsch);
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
-      await navigator.clipboard.writeText(text);
-      toast('Kopiert. In Claude oder ChatGPT einfügen, die Antwort dann hier unten einfügen.', 'ok');
-    } catch {
-      ctx.navigiere('claude', { modus: 'anzeigen', text });
-    }
+    anKiSchicken(meineKi(), umschreibText(rezept, wahl.wunsch), {
+      zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }),
+      danach: 'Die Antwort dann hier unten einfügen.',
+    });
   }
 
   function ansehen() {
@@ -77,11 +74,11 @@ export default function umschreiben(el, ctx) {
         h('label', { class: 'claude-label', for: 'umschreib-wunsch' }, 'Deine Änderung'),
         wunsch,
       ),
-      h('div', { class: 'knopf-stapel' }, knopf('Prompt kopieren', kopieren, 'primaer')),
+      h('div', { class: 'knopf-stapel' }, knopf('An meine KI schicken', kopieren, 'primaer'), kiHinweis(meineKi(), ctx, { hell: true })),
     ),
     h('section', { class: 'abschnitt' },
       h('h2', {}, '2. Antwort einfügen'),
-      h('p', { class: 'hinweis' }, 'Die KI erklärt kurz die Änderung und gibt das ganze Rezept als JSON aus. Kopier die Antwort und füg sie hier ein.'),
+      h('p', { class: 'hinweis' }, 'Deine KI erklärt kurz die Änderung und gibt das ganze Rezept als JSON aus. Kopier die Antwort und füg sie hier ein.'),
       antwort,
       fehlerBox,
       h('div', { class: 'knopf-stapel' }, knopf('Änderungen ansehen', ansehen, 'primaer')),

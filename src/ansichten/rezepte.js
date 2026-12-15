@@ -1,4 +1,5 @@
-import { h, icon, knopf, sterne, sichererLink, ich, ichFisch, personWahl, personenWahl, toast } from '../ui.js';
+import { h, icon, knopf, sterne, sichererLink, ich, ichFisch, personWahl, personenWahl, toast, meineKi } from '../ui.js';
+import { anKiSchicken, kiHinweis } from '../ki.js';
 import { normName, skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile } from '../kochen.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
@@ -113,12 +114,12 @@ export function rezeptListe(el, ctx) {
       h('p', { class: 'hinweis' }, 'Küche aufklappen und Rezept antippen, dann steht es im Wochenplan.'),
       planFuer?.rezept_id ? knopf('Abend frei lassen', () => waehle(null), 'zweit') : null,
     )
-    // Ein einziger Einstieg: selbst eintragen oder von Claude schreiben lassen, beides auf der nächsten Seite
+    // Ein einziger Einstieg: selbst eintragen oder von der KI schreiben lassen, beides auf der nächsten Seite
     : h('button', { type: 'button', class: 'neu-welle', onclick: () => ctx.navigiere('rezept-form', null) },
       h('span', { class: 'neu-welle-plus', 'aria-hidden': 'true' }, icon('neu', 26)),
       h('span', { class: 'neu-welle-text' },
         h('strong', {}, 'Neues Rezept'),
-        h('span', {}, 'Mit Claude oder selbst eintragen'),
+        h('span', {}, 'Mit deiner KI oder selbst eintragen'),
       ),
     );
   const heuteBlock = fuerDatum ? null : heuteVorschlag(ctx);
@@ -149,24 +150,21 @@ function heuteVorschlag(ctx) {
   const wahl = (ctx.zustand.ui.heuteVorschlag ??= { wunsch: '' });
   const restNamen = reste(daten.vorrat, tag).map((r) => r.zutat);
 
-  async function kopieren() {
+  function kopieren() {
     const text = heuteText({ ...daten, heute: tag, wunsch: wahl.wunsch, planHeute: daten.wochenplan.find((p) => p.datum === tag) });
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
-      await navigator.clipboard.writeText(text);
-      toast('Kopiert. In Claude oder ChatGPT einfügen, so lange hin und her, bis es passt. Dann das JSON unter „Antwort einfügen“.', 'ok');
-    } catch {
-      ctx.navigiere('claude', { modus: 'anzeigen', text });
-    }
+    anKiSchicken(meineKi(), text, {
+      zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }),
+      danach: 'Hin und her, bis es passt. Das JSON dann hier unter „Antwort einfügen“.',
+    });
   }
 
   return h('details', { class: 'heute-karte', open: !!ctx.zustand.ui.heuteOffen, ontoggle: (e) => { ctx.zustand.ui.heuteOffen = e.currentTarget.open; } },
     h('summary', {},
       h('span', { class: 'heute-karte-titel' }, 'Was koche ich heute?'),
-      h('span', { class: 'heute-karte-sub' }, restNamen.length ? `Neue Ideen, die eure Reste verbrauchen: ${restNamen.join(', ')}` : 'Neue Ideen von der KI, passend zu dem, was da ist'),
+      h('span', { class: 'heute-karte-sub' }, restNamen.length ? `Neue Ideen, die eure Reste verbrauchen: ${restNamen.join(', ')}` : 'Neue Ideen von deiner KI, passend zu dem, was da ist'),
     ),
     h('div', { class: 'heute-karte-inhalt' },
-      h('p', { class: 'hinweis' }, 'Der Text geht an Claude, ChatGPT oder eine andere KI. Sie schlägt drei neue Gerichte vor. Du sagst, was dir gefällt und was nicht, bis eins passt. Das Rezept fügst du hier ein, dann steht es gleich heute im Wochenplan.'),
+      h('p', { class: 'hinweis' }, 'Der Text geht an deine KI. Sie schlägt drei neue Gerichte vor. Du sagst, was dir gefällt und was nicht, bis eins passt. Das Rezept fügst du hier ein, dann steht es gleich heute im Wochenplan.'),
       h('label', { class: 'feld' },
         h('span', {}, 'Worauf hast du Lust? (optional)'),
         h('textarea', {
@@ -176,8 +174,9 @@ function heuteVorschlag(ctx) {
         }),
       ),
       h('div', { class: 'knopf-stapel' },
-        knopf('Vorschlag-Prompt kopieren', kopieren, 'primaer'),
+        knopf('An meine KI schicken', kopieren, 'primaer'),
         knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte', fuerHeute: true }), 'zweit'),
+        kiHinweis(meineKi(), ctx),
       ),
     ),
   );

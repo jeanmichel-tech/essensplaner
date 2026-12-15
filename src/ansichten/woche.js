@@ -1,4 +1,5 @@
-import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl } from '../ui.js';
+import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl, meineKi } from '../ui.js';
+import { anKiSchicken, kiHinweis } from '../ki.js';
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
 import { durchschnitt, istFisch, vorschlag, wocheWuerfeln } from '../regeln.js';
 import { exportText } from '../claude.js';
@@ -184,15 +185,9 @@ export default function woche(el, ctx) {
 
   const wahl = (ctx.zustand.ui.claude ??= { modus: localStorage.getItem('abendessen_claude_modus') || 'neu', wunsch: '' });
 
-  async function kopieren() {
+  function kopieren() {
     const text = exportText({ ...daten, wochenTage: tage, heute: heute(), modus: wahl.modus, wunsch: wahl.wunsch });
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
-      await navigator.clipboard.writeText(text);
-      toast('Kopiert. In der Claude-App einfügen, Antwort kopieren und hier unter „Antwort von Claude einfügen“ zurückgeben.');
-    } catch {
-      ctx.navigiere('claude', { modus: 'anzeigen', text });
-    }
+    anKiSchicken(meineKi(), text, { zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }) });
   }
 
   const modusKnoepfe = [['neu', 'Vor allem Neues'], ['mix', 'Mischung'], ['bekannt', 'Nur unsere']].map(([wert, text]) => h('button', {
@@ -207,8 +202,8 @@ export default function woche(el, ctx) {
   }, text));
 
   el.append(h('section', { class: 'claude-block' },
-    h('h2', {}, 'Mit Claude planen'),
-    h('p', {}, 'Claude schlägt euch eine abgestimmte Woche vor, gern mit neuen Gerichten, die zu euren Bewertungen, eurer Küche und dem Vorrat passen. Neue Rezepte legt die App beim Einfügen gleich mit an.'),
+    h('h2', {}, 'Mit KI planen'),
+    h('p', {}, 'Deine KI schlägt euch eine abgestimmte Woche vor, gern mit neuen Gerichten, die zu euren Bewertungen, eurer Küche und dem Vorrat passen. Neue Rezepte legt die App beim Einfügen gleich mit an.'),
     h('div', { class: 'claude-wahl' },
       h('span', { class: 'claude-label' }, 'Wie viel Neues?'),
       h('div', { class: 'segment', role: 'group', 'aria-label': 'Wie viel Neues' }, modusKnoepfe),
@@ -223,8 +218,9 @@ export default function woche(el, ctx) {
       }),
     ),
     h('div', { class: 'knopf-stapel' },
-      knopf('Text für Claude kopieren', kopieren, 'primaer'),
-      knopf('Antwort von Claude einfügen', () => ctx.navigiere('claude', { modus: 'einfuegen' }), 'zweit'),
+      knopf('An meine KI schicken', kopieren, 'primaer'),
+      knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'einfuegen' }), 'zweit'),
+      kiHinweis(meineKi(), ctx, { hell: true }),
     ),
   ));
 }

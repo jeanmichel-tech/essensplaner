@@ -1,3 +1,4 @@
+import { KIS, kiVon } from './ki.js';
 // Kleine DOM-Helfer. Text wird immer als Text eingesetzt, nie als HTML.
 
 const SPAETER = new Set(['value', 'checked', 'selected']);
@@ -110,6 +111,21 @@ export function personen() {
 }
 const speicherePersonen = (liste) => localStorage.setItem(PERSONEN, JSON.stringify(liste));
 
+/** Die KI der aktiven Person (Eintrag aus KIS) oder null, wenn noch keine gewählt ist. */
+export function meineKi() {
+  const id = personen().find((p) => p.name === ich())?.ki;
+  return id ? kiVon(id) : null;
+}
+
+/** KI-Auswahl als Chips. */
+function kiChips(gewaehlt, waehlen) {
+  const knoepfe = KIS.map((k) => h('button', {
+    type: 'button', class: 'chip', 'aria-pressed': String(gewaehlt === k.id),
+    onclick: () => { waehlen(k.id); knoepfe.forEach((b, i) => b.setAttribute('aria-pressed', String(KIS[i].id === k.id))); },
+  }, k.id === 'andere' ? 'Andere KI' : k.name));
+  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Deine KI' }, knoepfe);
+}
+
 /** Macht eine Person auf diesem Handy aktiv. */
 export function aktiviere(name) {
   const p = personen().find((x) => x.name === name);
@@ -155,6 +171,7 @@ export function personWahl(bekannte, fertig) {
 
   let neuName = '';
   let neuFisch = false;
+  let neuKi = null;
   const feld = h('input', {
     class: 'eingabe', placeholder: liste.length ? 'Weitere Person, z. B. Becky' : 'Dein Vorname', autocomplete: 'off', 'aria-label': 'Name der neuen Person',
     oninput: (e) => { neuName = e.target.value; },
@@ -168,7 +185,7 @@ export function personWahl(bekannte, fertig) {
     const name = neuName.trim();
     if (!name) { toast('Bitte einen Namen eingeben.'); feld.focus(); return; }
     const da = liste.find((p) => p.name.toLowerCase() === name.toLowerCase());
-    if (da) da.fisch = neuFisch; else liste.push({ name, fisch: neuFisch });
+    if (da) Object.assign(da, { fisch: neuFisch, ...(neuKi ? { ki: neuKi } : {}) }); else liste.push({ name, fisch: neuFisch, ki: neuKi });
     localStorage.setItem('abendessen_personen_weg', JSON.stringify(weg.filter((n) => n.toLowerCase() !== name.toLowerCase())));
     speicherePersonen(liste);
     if (!aktiv) aktiviere(da?.name ?? name);
@@ -180,11 +197,19 @@ export function personWahl(bekannte, fertig) {
     liste.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Wer benutzt dieses Handy' }, knoepfe) : null,
     aktivePerson ? h('span', { class: 'person-fisch-titel' }, `${aktivePerson.name} und Fisch:`) : null,
     aktivePerson ? h('div', { class: 'segment zwei', role: 'group', 'aria-label': `Fisch für ${aktivePerson.name}` }, fischKnoepfe) : null,
+    aktivePerson ? h('span', { class: 'person-fisch-titel' }, `Mit welcher KI arbeitet ${aktivePerson.name}?`) : null,
+    aktivePerson ? kiChips(aktivePerson.ki ?? null, (id) => {
+      aktivePerson.ki = id;
+      speicherePersonen(liste);
+      toast(id === 'andere' ? 'Gespeichert. Die App kopiert den Text, du fügst ihn in deiner KI ein.' : `Gespeichert: ${kiVon(id).name}.`, 'ok');
+    }) : null,
     liste.length && !aktivePerson ? h('p', { class: 'hinweis' }, 'Tippe auf deinen Namen.') : null,
     h('details', { class: 'person-neu', open: !liste.length },
       h('summary', {}, liste.length ? 'Person hinzufügen' : 'Wer bist du?'),
       feld,
       h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Fisch für die neue Person' }, neuFischKnoepfe),
+      h('span', { class: 'person-fisch-titel' }, 'Mit welcher KI arbeitest du? (optional)'),
+      kiChips(neuKi, (id) => { neuKi = id; }),
       knopf(liste.length ? 'Hinzufügen' : 'Speichern', hinzufuegen, 'primaer'),
     ),
     aktivePerson && liste.length > 1 ? knopf(`${aktivePerson.name} von diesem Handy entfernen`, () => {

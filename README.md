@@ -66,7 +66,9 @@ Der Teil hinter `#` wird nie an GitHub geschickt. Den Link nur privat weitergebe
 
 Danach startet die App wie eine normale App mit dem Lagunen-Teller-Icon. Fragt sie doch nach dem Code, den Link oder nur den Code einfügen, er wird dann auf dem Gerät gespeichert.
 
-Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fisch und Meeresfrüchte isst. Der Name steht an euren Bewertungen. In den Einstellungen könnt ihr mehrere Personen anlegen (z. B. beide), jede mit eigener Fisch-Einstellung. Antippen macht eine Person auf diesem Handy aktiv.
+Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fisch und Meeresfrüchte isst. Der Name steht an euren Bewertungen. In den Einstellungen könnt ihr mehrere Personen anlegen (z. B. beide), jede mit eigener Fisch-Einstellung und eigener KI (Claude, ChatGPT, Gemini, Le Chat, Copilot oder eine andere). Antippen macht eine Person auf diesem Handy aktiv.
+
+**An meine KI schicken:** Überall, wo die App einen Text für die KI baut, öffnet dieser Knopf die KI aus deinem Profil. Bei Claude, ChatGPT und Le Chat steht der Text schon im neuen Chat, du musst nur noch abschicken. Ist der Text für einen Link zu lang (z. B. Wochenplanung mit vielen Rezepten) oder kann die KI das nicht (Gemini, Copilot, andere), öffnet sich ein leerer Chat. Der Text liegt immer auch in der Zwischenablage. Die Antwort kopierst du wie bisher zurück in die App. Neue Rezepte von der KI bekommen den Tag „von KI“.
 
 ---
 

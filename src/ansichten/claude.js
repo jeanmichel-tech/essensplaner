@@ -1,6 +1,6 @@
 import { h, knopf, toast } from '../ui.js';
 import { heute, kurzDatum, wocheTage, wochentagName } from '../datum.js';
-import { planEinlesen, KUECHE_TAGS } from '../claude.js';
+import { planEinlesen, KUECHE_TAGS, KI_TAGS } from '../claude.js';
 import { GERAETE } from '../kueche.js';
 import { timerAus } from '../kochen.js';
 
@@ -16,8 +16,8 @@ export default function claude(el, ctx) {
   if (modus === 'anzeigen') {
     const feld = h('textarea', { class: 'textfeld gross', readonly: true, rows: 14, value: text });
     el.append(
-      h('h1', {}, 'Text für Claude'),
-      h('p', { class: 'hinweis' }, 'Automatisches Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn von Hand.'),
+      h('h1', {}, 'Text für deine KI'),
+      h('p', { class: 'hinweis' }, 'Automatisches Kopieren hat nicht geklappt. Markiere den Text, kopiere ihn von Hand und füg ihn in deiner KI ein.'),
       feld,
       h('div', { class: 'knopf-stapel' },
         knopf('Alles markieren', () => { feld.focus(); feld.select(); feld.setSelectionRange(0, feld.value.length); }, 'primaer'),
@@ -32,7 +32,7 @@ export default function claude(el, ctx) {
   const feld = h('textarea', {
     class: 'textfeld gross',
     rows: 10,
-    placeholder: rezepteModus ? 'Antwort von Claude hier einfügen' : '{"woche": [{"tag": "Montag", "rezept": "…"}, …]}',
+    placeholder: rezepteModus ? 'Antwort der KI hier einfügen' : '{"woche": [{"tag": "Montag", "rezept": "…"}, …]}',
     spellcheck: 'false',
     autocapitalize: 'off',
     'aria-describedby': 'claude-fehler',
@@ -48,7 +48,7 @@ export default function claude(el, ctx) {
       const rows = e.neueRezepte.filter((r) => gewaehlt.has(r.id));
       if (!rows.length) return toast('Bitte mindestens ein Rezept auswählen.');
       await ctx.aendern('rezepte', [...rows, ...(e.bilder ?? []).map((b) => ({ id: b.id, bild: b.bild }))]);
-      toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von Claude“).`, 'ok');
+      toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von KI“).`, 'ok');
       // Aus „Was koche ich heute?“: das eine Rezept gleich für heute einplanen
       if (fuerHeute && rows.length === 1) {
         const vorher = ctx.daten.wochenplan.find((p) => p.datum === heute() && p.rezept_id);
@@ -75,7 +75,7 @@ export default function claude(el, ctx) {
               `${r.zutaten.length} ${r.zutaten.length === 1 ? 'Zutat' : 'Zutaten'}, ${r.schritte.length} ${r.schritte.length === 1 ? 'Schritt' : 'Schritte'}`,
               timerText(r),
               r.geraete.join(', ') || null,
-              r.tags.filter((t) => t !== 'von Claude').join(', ') || null,
+              r.tags.filter((t) => !KI_TAGS.includes(t)).join(', ') || null,
             ].filter(Boolean).join(' · ')),
           ),
         )))),
@@ -145,16 +145,16 @@ export default function claude(el, ctx) {
     const alt = e.eintraege.length - offen.length;
     if (offen.length) await ctx.aendern('wochenplan', offen);
     const neu = e.neueRezepte.length;
-    toast(`Plan übernommen: ${offen.length} Abende${alt ? ` (${alt} vergangene${alt === 1 ? 'r' : ''} übersprungen)` : ''}${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von Claude“)` : ''}.`, 'ok');
+    toast(`Plan übernommen: ${offen.length} Abende${alt ? ` (${alt} vergangene${alt === 1 ? 'r' : ''} übersprungen)` : ''}${neu ? `, ${neu === 1 ? '1 neues Rezept' : `${neu} neue Rezepte`} (Tag „von KI“)` : ''}.`, 'ok');
     ctx.navigiere('woche', null, { ersetzen: true });
   }
 
   el.append(
-    h('h1', {}, rezepteModus ? 'Antwort von Claude einfügen' : 'Plan von Claude einfügen'),
+    h('h1', {}, rezepteModus ? 'Antwort einfügen' : 'Plan einfügen'),
     h('p', { class: 'hinweis' }, rezepteModus
-      ? 'Füg die ganze Antwort von Claude ein, ein einzelnes Rezept oder mehrere, oder Bilder für vorhandene Rezepte. Danach wählst du aus, was übernommen wird. Ist etwas falsch, wird nichts gespeichert.'
-      : `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
-    h('label', { class: 'feld' }, h('span', {}, 'Antwort von Claude'), feld),
+      ? 'Füg die ganze Antwort deiner KI ein, ein einzelnes Rezept oder mehrere, oder Bilder für vorhandene Rezepte. Danach wählst du aus, was übernommen wird. Ist etwas falsch, wird nichts gespeichert.'
+      : `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort deiner KI ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
+    h('label', { class: 'feld' }, h('span', {}, 'Antwort deiner KI'), feld),
     fehlerBox,
     h('div', { class: 'knopf-stapel' },
       knopf(rezepteModus ? 'Ansehen und auswählen' : 'Plan übernehmen', uebernehmen, 'primaer'),

@@ -1067,3 +1067,8 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .umschreib-vorschau { margin-top: 22px; padding: 18px; border: 2px solid var(--lagune); border-radius: var(--rund-karte); background: var(--muschel); }
 .umschreib-vorschau h2 { margin-top: 0; }
 .unterschiede { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Wohin der Text geht */
+.ki-hinweis { margin: 0; text-align: center; font-size: 15px; color: var(--leise); }
+.ki-hinweis.hell, .claude-block p.ki-hinweis { color: #d4f3f1; }
+.ki-hinweis .link { font-size: 15px; font-weight: 750; padding: 4px; color: inherit; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
