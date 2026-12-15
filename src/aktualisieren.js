@@ -98,14 +98,47 @@ function wellenFlut() {
 }
 
 let ac = null;
-let rauschen = null; // die geladene Aufnahme
+let rohdaten = null; // die geladene Aufnahme (noch nicht entpackt)
+let puffer = null; // die entpackte Aufnahme, bereit zum Abspielen
 const TONDATEI = `${import.meta.env.BASE_URL}welle.m4a`;
 
 /** Lädt die Aufnahme einmal vor, damit sie beim Loslassen gleich da ist. */
 export function wellenTonVorladen() {
-  if (rauschen || !wellentonAn()) return;
-  rauschen = fetch(TONDATEI).then((r) => r.arrayBuffer()).catch(() => null);
+  if (rohdaten || !wellentonAn()) return;
+  rohdaten = fetch(TONDATEI).then((r) => r.arrayBuffer()).catch(() => { rohdaten = null; return null; });
 }
+
+async function entpacken() {
+  if (puffer) return puffer;
+  wellenTonVorladen();
+  const daten = await rohdaten;
+  if (!daten || !ac) return null;
+  puffer ??= await ac.decodeAudioData(daten.slice(0));
+  return puffer;
+}
+
+/**
+ * iPhone: Ton gibt es erst, wenn das Abspielen bei einem echten Tippen freigeschaltet wurde.
+ * Runterziehen zählt dafür nicht, weil es eine Wischbewegung ist. Deshalb schaltet jedes normale
+ * Tippen den Ton frei (still, ohne hörbaren Laut), auch wieder nach dem Zurückkehren in die App.
+ */
+function tonFreischalten() {
+  if (!wellentonAn()) return;
+  try {
+    // „ambient“ hält sich an den Lautlos-Schalter
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') {
+      ac.resume();
+      const stille = ac.createBufferSource();
+      stille.buffer = ac.createBuffer(1, 1, 22050);
+      stille.connect(ac.destination);
+      stille.start();
+    }
+    entpacken().catch(() => {});
+  } catch { /* ohne Ton geht es auch */ }
+}
+for (const art of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(art, tonFreischalten, { passive: true, capture: true });
 
 /**
  * Eine echte, ruhig auslaufende Welle (Aufnahme vom Nauset Beach, „Groov3“, CC BY-SA 4.0,
@@ -113,17 +146,13 @@ export function wellenTonVorladen() {
  */
 async function wellenRauschen() {
   try {
-    // iPhone: „ambient“ hält sich an den Stummschalter
-    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
-    ac ??= new (window.AudioContext || window.webkitAudioContext)();
-    ac.resume(); // muss im Tipp passieren, deshalb vor dem Warten
-    wellenTonVorladen();
-    const daten = await rauschen;
-    if (!daten) return;
-    if (!(daten instanceof AudioBuffer)) rauschen = Promise.resolve(await ac.decodeAudioData(daten.slice(0)));
-    const puffer = await rauschen;
+    tonFreischalten();
+    if (!ac) return;
+    const welle = await entpacken();
+    if (!welle) return;
+    if (ac.state !== 'running') await ac.resume().catch(() => {});
     const quelle = ac.createBufferSource();
-    quelle.buffer = puffer;
+    quelle.buffer = welle;
     const laut = ac.createGain();
     laut.gain.value = 0.8;
     quelle.connect(laut).connect(ac.destination);
