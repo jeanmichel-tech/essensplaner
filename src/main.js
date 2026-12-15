@@ -90,15 +90,40 @@ window.addEventListener('popstate', (e) => {
   render();
 });
 
+// Kleiner Windsurfer, der über die Welle fährt. Die Startzeit hängt an der Uhr,
+// damit er beim Wechseln der Seite nicht jedes Mal von vorn losfährt.
+const SURFER_RUNDE = 64; // Sekunden für hin und zurück
+function surfer() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <path d="M17.6 5 C27.5 11 29.5 23 21.5 32 L19.2 32 Z" fill="#f2553f"/>
+    <path d="M18.4 12 C23.5 15 25.5 20 25.3 24.5 L19.3 25.5 Z" fill="#ffb238"/>
+    <line x1="17.6" y1="4.5" x2="19.6" y2="33" stroke="#17384a" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="11.5" y1="19.5" x2="25" y2="20.5" stroke="#17384a" stroke-width="1.2" stroke-linecap="round"/>
+    <circle cx="10.6" cy="13.4" r="2.3" fill="#17384a"/>
+    <path d="M10.8 15.8 L11.8 24.5 M11.8 24.5 L9 32.6 M11.8 24.5 L14.6 32.6 M11.2 18 L15.5 20" stroke="#17384a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    <path d="M3 33.2 Q20 36.4 37.5 32.4 Q37 35.4 33 36 Q19 38.2 4.6 35.6 Q2.6 35 3 33.2 Z" fill="#fff"/>`;
+  const fahrt = h('span', { class: 'surfer', style: `animation-delay: -${((Date.now() / 1000) % SURFER_RUNDE).toFixed(1)}s` },
+    h('span', { class: 'surfer-wippen' }, svg));
+  return fahrt;
+}
+
 function kopf(def) {
+  const aufEinstellungen = zustand.ansicht === 'einstellungen';
   return h('header', { class: 'kopf' },
     def.zurueck
       ? h('button', { type: 'button', class: 'kopf-knopf', 'aria-label': 'Zurück', onclick: () => history.back() }, icon('zurueck', 26))
-      : h('span', { class: 'kopf-marke', 'aria-hidden': 'true' }),
+      : h('span', { class: 'kopf-platz' }),
     h('span', { class: 'kopf-titel' }, def.titel ?? ''),
-    zustand.ansicht === 'einstellungen'
-      ? h('span', { class: 'kopf-platz' })
-      : h('button', { type: 'button', class: 'kopf-knopf', 'aria-label': 'Einstellungen', onclick: () => navigiere('einstellungen') }, icon('einstellungen', 24)),
+    // Die Sonne ist der Knopf zu den Einstellungen
+    aufEinstellungen
+      ? h('span', { class: 'kopf-sonne-platz' }, h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }))
+      : h('button', { type: 'button', class: 'kopf-sonne-knopf', 'aria-label': 'Einstellungen', onclick: () => navigiere('einstellungen') },
+        h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' })),
+    surfer(),
   );
 }
 

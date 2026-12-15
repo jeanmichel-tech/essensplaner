@@ -78,6 +78,7 @@ h3 { font-size: 18px; margin-bottom: 6px; }
   padding: calc(env(safe-area-inset-top) + 6px) 12px 18px;
   background: linear-gradient(160deg, #2fd3cf 0%, var(--tuerkis) 35%, #0a9aa6 75%, var(--lagune) 100%);
   color: #fff;
+  overflow: hidden; /* der Surfer fährt seitlich raus, ohne dass die Seite breiter wird */
 }
 .kopf { /* Unterkante als Welle ausschneiden: Was man scrollt, verschwindet hinter der Welle */
   --welle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 8 C15 0 30 0 45 6 S75 14 90 7 S112 1 120 5 V0 H0Z' fill='%23000'/%3E%3C/svg%3E");
@@ -103,13 +104,43 @@ h3 { font-size: 18px; margin-bottom: 6px; }
   color: #fff;
 }
 .kopf-knopf:active { background: rgba(255, 255, 255, 0.3); }
-.kopf-marke { /* kleine Sonne */
-  justify-self: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+.kopf-titel, .kopf-knopf, .kopf-sonne-knopf, .kopf-sonne-platz { position: relative; z-index: 1; }
+/* Die Sonne: Knopf zu den Einstellungen */
+.kopf-sonne-knopf, .kopf-sonne-platz {
+  width: 48px; height: 48px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; padding: 0;
+}
+.kopf-sonne {
+  width: 30px; height: 30px; border-radius: 50%;
   background: radial-gradient(circle, #ffd46b 0 45%, var(--mango) 46% 100%);
   box-shadow: 0 0 0 4px rgba(255, 214, 107, 0.35), 0 0 0 9px rgba(255, 214, 107, 0.15);
+  transition: transform 0.2s;
+}
+.kopf-sonne-knopf:active .kopf-sonne { transform: scale(0.88) rotate(20deg); }
+.kopf-sonne-knopf:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.kopf-sonne-platz .kopf-sonne { box-shadow: 0 0 0 4px rgba(255, 214, 107, 0.5), 0 0 0 10px rgba(255, 214, 107, 0.25), 0 0 0 16px rgba(255, 214, 107, 0.1); }
+
+/* Windsurfer auf der Welle */
+.surfer {
+  position: absolute; left: 0; bottom: 4px; width: 36px; height: 36px;
+  pointer-events: none; z-index: 0;
+  animation: surfer-fahrt 64s linear infinite;
+}
+.surfer-wippen { display: block; width: 100%; height: 100%; animation: surfer-wippen 2.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+.surfer svg { display: block; width: 100%; height: 100%; }
+@keyframes surfer-fahrt {
+  0% { transform: translateX(-36px) scaleX(1); }
+  49.99% { transform: translateX(calc(100vw + 6px)) scaleX(1); }
+  50% { transform: translateX(calc(100vw + 6px)) scaleX(-1); }
+  100% { transform: translateX(-36px) scaleX(-1); }
+}
+@keyframes surfer-wippen {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-2px) rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surfer { animation: none; transform: translateX(14px); }
+  .surfer-wippen { animation: none; }
 }
 
 .demo-hinweis {
