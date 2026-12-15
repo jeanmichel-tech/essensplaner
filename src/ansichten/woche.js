@@ -1,6 +1,7 @@
 import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl } from '../ui.js';
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
-import { durchschnitt, istFisch, vorschlag } from '../regeln.js';
+import { durchschnitt, istFisch, vorschlag, wocheWuerfeln } from '../regeln.js';
+import { nachKueche } from '../ordnung.js';
 import { exportText } from '../claude.js';
 import { abendBild } from '../foto.js';
 
@@ -44,6 +45,32 @@ export default function woche(el, ctx) {
     ctx.aendern('wochenplan', { datum, rezept_id: r.id });
   }
 
+  /** Alle offenen Abende ab heute würfeln. Freie zuerst; sind alle belegt, nach Rückfrage alle neu. */
+  function wocheGanz() {
+    const offen = tage.filter((d) => d >= heute());
+    if (!offen.length) return toast('Diese Woche ist schon vorbei.');
+    const belegt = (d) => daten.wochenplan.some((p) => p.datum === d && p.rezept_id);
+    let ziel = offen.filter((d) => !belegt(d));
+    if (!ziel.length) {
+      if (!confirm(`Alle ${offen.length} offenen Abende neu würfeln?`)) return;
+      ziel = offen;
+    }
+    if (!daten.rezepte.length) return toast('Noch keine Rezepte. Lege zuerst unter „Rezepte“ welche an.');
+    const fischOkVon = (d) => !!daten.wochenplan.find((p) => p.datum === d)?.fisch_ok;
+    const neu = wocheWuerfeln({
+      rezepte: daten.rezepte,
+      bewertungen: daten.bewertungen,
+      gegessen: daten.gegessen,
+      plan: daten.wochenplan.filter((p) => p.rezept_id),
+      tage: ziel,
+      fischOkVon,
+    });
+    if (!neu.length) return toast('Kein Rezept passt: Alle sind Fisch, schon geplant oder in den letzten 7 Tagen gegessen.');
+    ctx.aendern('wochenplan', neu);
+    const fehlt = ziel.length - neu.length;
+    toast(`${neu.length === 1 ? '1 Abend' : `${neu.length} Abende`} gewürfelt${fehlt ? `, für ${fehlt} passte nichts mehr` : ''}. Einen Abend frei? Beim Tag „Abend frei lassen“ wählen.`, 'ok');
+  }
+
   function gegessenUmschalten(datum, rezept) {
     const eintrag = daten.gegessen.find((g) => g.datum === datum && g.rezept_id === rezept.id);
     if (eintrag) ctx.entfernen('gegessen', { id: eintrag.id });
@@ -63,7 +90,9 @@ export default function woche(el, ctx) {
       },
       h('option', { value: '' }, aktuell ? 'Anderes Rezept wählen …' : 'Selbst wählen …'),
       aktuell ? h('option', { value: 'frei' }, 'Abend frei lassen') : null,
-      sortiert.filter((r) => r.id !== aktuell).map((r) => h('option', { value: r.id }, r.titel))),
+      // nach Küche gruppiert, innerhalb alphabetisch
+      nachKueche(sortiert.filter((r) => r.id !== aktuell)).map((g) => h('optgroup', { label: g.name },
+        g.rezepte.map((r) => h('option', { value: r.id }, istFisch(r) ? `${r.titel} (Fisch)` : r.titel))))),
     );
   }
 
@@ -97,6 +126,12 @@ export default function woche(el, ctx) {
   }
 
   el.append(wochenNav(ctx));
+  if (tage[6] >= heute()) {
+    el.append(h('div', { class: 'woche-wuerfeln' },
+      knopf([icon('wuerfel', 22), 'Woche würfeln'], wocheGanz, 'zweit', { class: 'knopf knopf-zweit breit' }),
+      h('p', { class: 'hinweis' }, 'Füllt die freien Abende ab heute: nichts doppelt, nichts aus den letzten 7 Tagen, kein Fisch. Verderbliches kommt nach vorn.'),
+    ));
+  }
 
   const liste = h('ol', { class: 'abende' });
   for (const datum of tage) {

@@ -1,6 +1,14 @@
 import { h, knopf, toast } from '../ui.js';
 import { heute, kurzDatum, wocheTage, wochentagName } from '../datum.js';
-import { planEinlesen } from '../claude.js';
+import { planEinlesen, KUECHE_TAGS } from '../claude.js';
+import { GERAETE } from '../kueche.js';
+import { timerAus } from '../kochen.js';
+
+/** „3 Timer“: wie viele Schritte eine Zeit wie „12 Min.“ haben, aus der die App Timer macht. */
+function timerText(r) {
+  const n = r.schritte.filter((x) => timerAus(x).length).length;
+  return n ? `${n} ${n === 1 ? 'Schritt' : 'Schritte'} mit Timer` : 'keine Timer erkannt';
+}
 
 export default function claude(el, ctx) {
   const { modus, text } = ctx.zustand.param ?? {};
@@ -41,7 +49,9 @@ export default function claude(el, ctx) {
       if (!rows.length) return toast('Bitte mindestens ein Rezept auswählen.');
       await ctx.aendern('rezepte', [...rows, ...(e.bilder ?? []).map((b) => ({ id: b.id, bild: b.bild }))]);
       toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von Claude“).`, 'ok');
-      ctx.navigiere('rezepte', null, { ersetzen: true });
+      // Ein einzelnes Rezept gleich öffnen
+      if (rows.length === 1) ctx.navigiere('rezept', rows[0].id, { ersetzen: true });
+      else ctx.navigiere('rezepte', null, { ersetzen: true });
     }, 'primaer');
     const beschrifte = () => { anlegen.textContent = gewaehlt.size === 1 ? '1 Rezept anlegen' : `${gewaehlt.size} Rezepte anlegen`; };
     beschrifte();
@@ -56,6 +66,7 @@ export default function claude(el, ctx) {
             h('span', { class: 'einkauf-detail' }, [
               r.dauer_min ? `${r.dauer_min} min` : null,
               `${r.zutaten.length} ${r.zutaten.length === 1 ? 'Zutat' : 'Zutaten'}, ${r.schritte.length} ${r.schritte.length === 1 ? 'Schritt' : 'Schritte'}`,
+              timerText(r),
               r.geraete.join(', ') || null,
               r.tags.filter((t) => t !== 'von Claude').join(', ') || null,
             ].filter(Boolean).join(' · ')),
@@ -134,7 +145,7 @@ export default function claude(el, ctx) {
   el.append(
     h('h1', {}, rezepteModus ? 'Antwort von Claude einfügen' : 'Plan von Claude einfügen'),
     h('p', { class: 'hinweis' }, rezepteModus
-      ? 'Füg die ganze Antwort von Claude ein: neue Rezepte oder Bilder für vorhandene Rezepte. Danach wählst du aus, was übernommen wird.'
+      ? 'Füg die ganze Antwort von Claude ein, ein einzelnes Rezept oder mehrere, oder Bilder für vorhandene Rezepte. Danach wählst du aus, was übernommen wird. Ist etwas falsch, wird nichts gespeichert.'
       : `Gilt für die Woche vom ${kurzDatum(tage[0])} bis ${kurzDatum(tage[6])} Füg einfach die ganze Antwort von Claude ein, die App sucht sich das JSON heraus. Neue Gerichte werden als Rezepte angelegt.`),
     h('label', { class: 'feld' }, h('span', {}, 'Antwort von Claude'), feld),
     fehlerBox,
@@ -143,7 +154,11 @@ export default function claude(el, ctx) {
       knopf('Abbrechen', () => history.back(), 'zweit'),
     ),
     auswahlBox,
-    rezepteModus ? null : h('details', { class: 'erklaerung' },
+    rezepteModus ? h('details', { class: 'erklaerung' },
+      h('summary', {}, 'Welches Format wird erwartet?'),
+      h('pre', {}, '{"neue_rezepte": [{\n  "titel": "…", "portionen": 2, "dauer_min": 25,\n  "geraete": ["Pfanne"],\n  "tags": ["italienisch", "schnell"],\n  "zutaten": [{"menge": "200 g", "name": "Spaghetti"}],\n  "schritte": ["Nudeln kochen (ca. 10 Min.): …"]\n}]}'),
+      h('p', {}, `Geräte nur: ${GERAETE.join(', ')}. Der erste Tag ist die Küche: ${KUECHE_TAGS.join(', ')}. Zeiten wie „12 Min.“ in den Schritten werden beim Kochen zu Timern. "quelle" und "bild" sind freiwillig.`),
+    ) : h('details', { class: 'erklaerung' },
       h('summary', {}, 'Welches Format wird erwartet?'),
       h('pre', {}, '{"woche": [\n  {"tag": "Montag", "rezept": "Spaghetti Bolognese"},\n  {"tag": "Dienstag", "rezept": "frei"}\n]}'),
       h('p', {}, `„tag“ ist ein Wochentag (${wochentagName(tage[0])} bis ${wochentagName(tage[6])}) oder ein Datum wie ${tage[0]}. „rezept“ muss wie ein vorhandenes Rezept heißen oder wie ein Titel unter „neue_rezepte“. Neue Rezepte werden mit Zutaten und Schritten angelegt.`),

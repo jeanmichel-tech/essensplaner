@@ -3,6 +3,8 @@ import { normName, zeileZuZutat } from '../einkauf.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { fischErkannt } from '../regeln.js';
 import { KUECHEN, kuecheGewaehlt, kuecheVon, setzeKuecheTags } from '../ordnung.js';
+import { einzelRezeptText } from '../claude.js';
+import { heute } from '../datum.js';
 
 export default function rezeptForm(el, ctx) {
   const { daten } = ctx;
@@ -111,6 +113,7 @@ export default function rezeptForm(el, ctx) {
 
   el.append(
     h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
+    vorher ? null : promptBlock(ctx),
     h('form', { class: 'formular', oninput: () => { markiereFisch(); markiereKueche(); }, onsubmit: (e) => { e.preventDefault(); speichern(); } },
       h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
       h('div', { class: 'zwei-felder' },
@@ -154,6 +157,43 @@ export default function rezeptForm(el, ctx) {
         h('button', { type: 'submit', class: 'knopf knopf-primaer' }, vorher ? 'Änderungen speichern' : 'Rezept anlegen'),
         knopf('Abbrechen', () => history.back(), 'leise'),
       ),
+    ),
+  );
+}
+
+/** Prompt für Claude: ein Rezept nach Wunsch. Antwort kommt über „Antwort einfügen“ zurück. */
+function promptBlock(ctx) {
+  const wahl = (ctx.zustand.ui.einzel ??= { wunsch: '', kontext: false });
+  const wunsch = h('textarea', {
+    id: 'einzel-wunsch', class: 'textfeld', rows: 2, value: wahl.wunsch,
+    placeholder: 'z. B. Pizzabrötchen, überbacken, mit Creme fraîche',
+    oninput: (e) => { wahl.wunsch = e.target.value; },
+  });
+  async function erzeugen() {
+    if (!wahl.wunsch.trim()) { toast('Schreib zuerst kurz deinen Wunsch.'); wunsch.focus(); return; }
+    const text = einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, heute: heute() });
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
+      await navigator.clipboard.writeText(text);
+      toast('Prompt kopiert. In Claude einfügen, das JSON danach unter „Antwort einfügen“ zurückgeben.', 'ok');
+    } catch {
+      ctx.navigiere('claude', { modus: 'anzeigen', text });
+    }
+  }
+  return h('section', { class: 'claude-block oben' },
+    h('h2', {}, 'Rezept mit Claude'),
+    h('p', {}, 'Wunsch eintragen, Prompt kopieren und in Claude einfügen. Das fertige JSON fügst du hier wieder ein.'),
+    h('div', { class: 'claude-wahl' },
+      h('label', { class: 'claude-label', for: 'einzel-wunsch' }, 'Wunsch'),
+      wunsch,
+      h('label', { class: 'claude-haken' },
+        h('input', { type: 'checkbox', checked: wahl.kontext, onchange: (e) => { wahl.kontext = e.target.checked; } }),
+        h('span', {}, 'Vorrat und vorhandene Rezepte mitschicken, damit nichts doppelt wird'),
+      ),
+    ),
+    h('div', { class: 'knopf-stapel' },
+      knopf('Prompt erzeugen', erzeugen, 'primaer'),
+      knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte' }), 'zweit'),
     ),
   );
 }

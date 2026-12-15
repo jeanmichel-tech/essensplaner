@@ -388,8 +388,12 @@ body.ohne-leiste .inhalt { padding-bottom: calc(env(safe-area-inset-bottom) + 12
   border: 2px solid var(--linie);
   border-radius: 18px;
   background: var(--muschel);
+  color: var(--tinte); /* nie die weiße Schrift aus farbigen Kästen erben */
+  -webkit-text-fill-color: var(--tinte);
+  caret-color: var(--lagune);
   font-size: 17px;
 }
+.eingabe::placeholder, .textfeld::placeholder { color: var(--leise); -webkit-text-fill-color: var(--leise); opacity: 1; }
 .eingabe:focus, .textfeld:focus { border-color: var(--tuerkis); outline: none; box-shadow: 0 0 0 4px var(--lagune-hauch); }
 .textfeld { line-height: 1.5; resize: vertical; }
 .textfeld.gross { font-size: 15px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
@@ -943,3 +947,9 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
   border-radius: 20px;
   background: var(--sand-tief);
 }
+
+/* Woche würfeln */
+.woche-wuerfeln { margin: 4px 0 18px; }
+.woche-wuerfeln .hinweis { margin: 8px 4px 0; font-size: 14px; }
+.claude-haken { display: flex; gap: 10px; align-items: flex-start; color: #fff; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.claude-haken input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--mango); }

@@ -1,6 +1,7 @@
 // Feste Regeln für Vorschläge. Keine KI, kein Netz.
 import { normName } from './einkauf.js';
 import { tageZwischen } from './datum.js';
+import { abteilungVon } from './ordnung.js';
 
 export const SPERRE_TAGE = 7;
 
@@ -65,4 +66,52 @@ export function vorschlag({ rezepte, bewertungen, gegessen, plan, datum, ausser 
     if (x < 0) return k[i];
   }
   return k[k.length - 1];
+}
+
+// Was schnell schlecht wird: Gerichte damit kommen beim Wochen-Würfeln an den Anfang.
+const VERDERBLICH = [
+  'hack', 'hähnchen', 'huhn', 'hühner', 'pute', 'geschnetzelt', 'sahne', 'schmand', 'crème fraîche', 'creme fraiche', 'crème fraiche',
+  'joghurt', 'quark', 'feta', 'mozzarella', 'burrata', 'ricotta', 'mascarpone', 'frischkäse', 'salat', 'rucola', 'spinat',
+  'basilikum', 'petersilie', 'koriander', 'schnittlauch', 'minze', 'dill', 'pilz', 'champignon', 'avocado', 'beeren',
+  'lauchzwiebel', 'frühlingszwiebel', 'zucchini', 'brokkoli', 'pak choi', 'sprossen', 'kräuter',
+];
+
+/** Wie viele schnell verderbliche Zutaten ein Rezept hat (Dose und Tiefkühl zählen nicht). */
+export function verderblich(rezept) {
+  return (rezept.zutaten ?? []).filter((z) => {
+    const ab = abteilungVon(z.name, z.menge);
+    if (ab === 'Tiefkühl' || ab === 'Dosen & Gläser') return false;
+    const n = normName(z.name);
+    return VERDERBLICH.some((w) => n.includes(w));
+  }).length + (istFisch(rezept) ? 2 : 0);
+}
+
+/**
+ * Würfelt mehrere Abende auf einmal (Regeln wie beim einzelnen Vorschlag:
+ * kein Gericht doppelt, nichts aus den letzten 7 Tagen, Fisch nur wo erlaubt).
+ * Danach wandern Gerichte mit Verderblichem an den Anfang, solange die Regeln halten.
+ * @param tage Daten der Abende, aufsteigend
+ * @param fischOkVon (datum) => boolean
+ * @returns [{datum, rezept_id}] für die Abende, für die etwas gefunden wurde
+ */
+export function wocheWuerfeln({ rezepte, bewertungen, gegessen, plan, tage, fischOkVon = () => false, zufall = Math.random }) {
+  const sortiert = [...tage].sort();
+  const andere = plan.filter((p) => p.rezept_id && !sortiert.includes(p.datum));
+  const gewaehlt = [];
+  for (const datum of sortiert) {
+    const r = vorschlag({ rezepte, bewertungen, gegessen, plan: [...andere, ...gewaehlt], datum, fischOk: fischOkVon(datum), zufall });
+    if (r) gewaehlt.push({ datum, rezept_id: r.id });
+  }
+  // Umsortieren: frühester Abend bekommt das verderblichste Gericht, das dort erlaubt ist.
+  const nachId = new Map(rezepte.map((r) => [r.id, r]));
+  const offen = gewaehlt.map((g) => nachId.get(g.rezept_id)).sort((a, b) => verderblich(b) - verderblich(a));
+  const tageMit = gewaehlt.map((g) => g.datum);
+  const neu = [];
+  for (const datum of tageMit) {
+    const i = offen.findIndex((r) => (fischOkVon(datum) || !istFisch(r)) && !gesperrt(r.id, datum, gegessen, andere));
+    if (i < 0) return gewaehlt; // geht nicht sauber auf: Reihenfolge so lassen
+    neu.push({ datum, rezept_id: offen[i].id });
+    offen.splice(i, 1);
+  }
+  return neu;
 }

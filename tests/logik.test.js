@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseMenge, zeileZuZutat, einkaufsliste } from '../src/einkauf.js';
-import { istFisch, gesperrt, vorschlag, durchschnitt } from '../src/regeln.js';
-import { planEinlesen, exportText } from '../src/claude.js';
+import { istFisch, gesperrt, vorschlag, durchschnitt, wocheWuerfeln, verderblich } from '../src/regeln.js';
+import { planEinlesen, exportText, einzelRezeptText } from '../src/claude.js';
 import { wocheTage, wochenStart, kw, tageZwischen } from '../src/datum.js';
 
 const r = (id, titel, extra = {}) => ({ id, titel, zutaten: [], tags: [], geraete: [], schritte: [], ...extra });
@@ -246,7 +246,7 @@ describe('Neue Rezepte von Claude', () => {
 ],
 "neue_rezepte": [{
   "titel": "Gnocchi-Pfanne mit Spinat", "portionen": 2, "dauer_min": "25",
-  "geraete": ["pfanne", "Thermomix", "Wok"], "tags": ["schnell"], "quelle": "Cookidoo: Gnocchi",
+  "geraete": ["pfanne", "Thermomix"], "tags": ["Italienisch", "schnell"], "quelle": "Cookidoo: Gnocchi",
   "zutaten": [{"menge": "500 g", "name": "Gnocchi"}, "200 g Blattspinat"],
   "schritte": ["1. Gnocchi braten (ca. 8 Min.): …", "Spinat dazu (ca. 2 Min.): …"]
 }, {
@@ -260,7 +260,7 @@ describe('Neue Rezepte von Claude', () => {
     expect(e.neueRezepte).toHaveLength(1); // Bolognese gibt es schon
     const g = e.neueRezepte[0];
     expect(g).toMatchObject({ id: 'neu-1', titel: 'Gnocchi-Pfanne mit Spinat', dauer_min: 25, geraete: ['Pfanne', 'Thermomix'], quelle: 'Cookidoo: Gnocchi' });
-    expect(g.tags).toEqual(['schnell', 'von Claude']);
+    expect(g.tags).toEqual(['italienisch', 'schnell', 'von Claude']);
     expect(g.zutaten[1]).toEqual({ menge: '200 g', name: 'Blattspinat' });
     expect(g.schritte[0]).toBe('Gnocchi braten (ca. 8 Min.): …');
     expect(e.eintraege).toEqual([
@@ -298,7 +298,7 @@ describe('Rezeptsammlung mit Claude', () => {
     expect(sammelText({ rezepte: [], bewertungen: [], fischName: 'Anna' })).toContain('Ich (Anna) esse Fisch');
   });
   it('nimmt eine Antwort nur mit neuen Rezepten an', () => {
-    const json = '{"neue_rezepte": [{"titel": "Curry", "zutaten": ["400 ml Kokosmilch"], "schritte": ["Kochen (ca. 20 Min.): …"]}, {"titel": "Spaghetti Bolognese", "zutaten": ["x"], "schritte": ["x"]}]}';
+    const json = '{"neue_rezepte": [{"titel": "Curry", "tags": ["indisch"], "zutaten": ["400 ml Kokosmilch"], "schritte": ["Kochen (ca. 20 Min.): …"]}, {"titel": "Spaghetti Bolognese", "zutaten": ["x"], "schritte": ["x"]}]}';
     const e = planEinlesen(json, { rezepte: [r('a', 'Spaghetti Bolognese')], wochenTage, neueId: () => 'n1' });
     expect(e.ok).toBe(true);
     expect(e.eintraege).toEqual([]);
@@ -401,7 +401,7 @@ describe('Vorrat Ein- und Mehrzahl', async () => {
 
 describe('Bildlink von Claude', () => {
   it('nimmt nur direkte https-Bildlinks an', () => {
-    const basis = { titel: 'Test', zutaten: [{ menge: '1', name: 'Ei' }], schritte: ['Kochen'] };
+    const basis = { titel: 'Test', tags: ['deutsch'], zutaten: [{ menge: '1', name: 'Ei' }], schritte: ['Kochen'] };
     const lies = (bild) => planEinlesen(JSON.stringify({ neue_rezepte: [{ ...basis, bild }] }), { rezepte: [], wochenTage: [], wochenplan: [], neueId: () => 'x' }).neueRezepte[0].bild;
     expect(lies('https://example.org/foto/gericht.jpg')).toBe('https://example.org/foto/gericht.jpg');
     expect(lies('http://example.org/gericht.jpg')).toBe(null);
@@ -433,5 +433,80 @@ describe('Bilder für vorhandene Rezepte', () => {
     const e = planEinlesen(JSON.stringify({ neue_rezepte: [{ titel: 'Gnocchi-Pfanne mit Spinat', zutaten: ['1 Ei'], schritte: ['x'], bild: 'https://example.org/g.webp' }] }), opt);
     expect(e.ok).toBe(true);
     expect(e.bilder[0].id).toBe('a');
+  });
+});
+
+describe('Strenger Rezept-Import', () => {
+  const wochenTage = ['2026-12-14'];
+  const lies = (rezept) => planEinlesen(JSON.stringify({ neue_rezepte: [rezept] }), { rezepte: [], wochenTage, neueId: () => 'n' });
+  const gut = { titel: 'Pizzabrötchen', portionen: 2, dauer_min: 25, geraete: ['Ofen'], tags: ['italienisch', 'schnell'], zutaten: [{ menge: '4 Stück', name: 'Brötchen' }], schritte: ['Belegen (ca. 5 Min.): …', 'Backen (ca. 12 Min.): …'] };
+  it('nimmt ein einzelnes gültiges Rezept an', () => {
+    const e = lies(gut);
+    expect(e.ok).toBe(true);
+    expect(e.neueRezepte[0]).toMatchObject({ titel: 'Pizzabrötchen', geraete: ['Ofen'], tags: ['italienisch', 'schnell', 'von Claude'] });
+  });
+  it('lehnt fremde Geräte ab und speichert nichts', () => {
+    const e = lies({ ...gut, geraete: ['Ofen', 'Wok'] });
+    expect(e.ok).toBe(false);
+    expect(e.fehler[0]).toMatch(/„Wok“ gibt es nicht/);
+  });
+  it('verlangt die Küche als ersten Tag', () => {
+    expect(lies({ ...gut, tags: ['schnell', 'italienisch'] }).fehler[0]).toMatch(/erste Tag muss die Küche sein.*nicht „schnell“/);
+    expect(lies({ ...gut, tags: [] }).fehler[0]).toMatch(/keine Tags/);
+    expect(lies({ ...gut, tags: ['Suppe'] }).ok).toBe(true);
+  });
+  it('erkennt Zeiten als Timer', () => {
+    expect(timerAus('Backen (ca. 12 Min.): …')[0].minuten).toBe(12);
+  });
+});
+
+describe('Prompt für ein Rezept', () => {
+  const rezepte = [r('a', 'Spaghetti Bolognese', { zutaten: [{ menge: '1', name: 'Zwiebel' }] })];
+  const vorrat = [{ zutat: 'Sahne', status: 'da', seit: '2026-12-14' }];
+  it('hat Vorlage und Wunsch, aber ohne Häkchen keine App-Daten', () => {
+    const t = einzelRezeptText({ wunsch: '  Pizzabrötchen,  überbacken ', rezepte, vorrat, heute: '2026-12-15' });
+    expect(t).toContain('Du hilfst bei einem Rezept für eine Abendessen-App.');
+    expect(t).toContain('Mein Wunsch: Pizzabrötchen, überbacken');
+    expect(t).toContain('Herd, Pfanne, Topf, Ofen, Airfryer, Thermomix, Grill');
+    expect(t).toContain('Suppe, asiatisch, indisch, italienisch, mexikanisch, mediterran, deutsch');
+    expect(t).not.toContain('Spaghetti Bolognese');
+    expect(t).not.toContain('Sahne');
+    expect(t).not.toContain('woche');
+  });
+  it('schickt mit Häkchen Vorrat und Rezeptnamen mit', () => {
+    const t = einzelRezeptText({ wunsch: 'Curry', mitKontext: true, rezepte, vorrat, heute: '2026-12-15' });
+    expect(t).toContain('Spaghetti Bolognese');
+    expect(t).toContain('Reste im Vorrat, gern verwenden: Sahne');
+  });
+});
+
+describe('Woche würfeln', () => {
+  const tage = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'];
+  const rezepte = [
+    r('nudeln', 'Nudeln', { zutaten: [{ menge: '500 g', name: 'Nudeln' }] }),
+    r('salat', 'Salat-Bowl', { zutaten: [{ menge: '1', name: 'Salat' }, { menge: '1 Bund', name: 'Petersilie' }, { menge: '200 g', name: 'Feta' }] }),
+    r('hack', 'Hackpfanne', { zutaten: [{ menge: '400 g', name: 'Hackfleisch' }] }),
+    r('fisch', 'Lachs', { tags: ['Fisch'] }),
+    r('alt', 'Gestern gegessen'),
+  ];
+  const gegessen = [{ datum: '2026-12-12', rezept_id: 'alt' }];
+  it('wählt jedes Gericht nur einmal, ohne Fisch und ohne kürzlich Gegessenes', () => {
+    for (let i = 0; i < 20; i++) {
+      const neu = wocheWuerfeln({ rezepte, bewertungen: [], gegessen, plan: [], tage, zufall: Math.random });
+      const ids = neu.map((x) => x.rezept_id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).not.toContain('fisch');
+      expect(ids).not.toContain('alt');
+      expect(neu).toHaveLength(3); // nur drei Rezepte erlaubt
+    }
+  });
+  it('legt Verderbliches an den Anfang', () => {
+    const neu = wocheWuerfeln({ rezepte, bewertungen: [], gegessen, plan: [], tage, zufall: () => 0 });
+    expect(neu.map((x) => x.rezept_id)).toEqual(['salat', 'hack', 'nudeln']);
+    expect(verderblich(rezepte[1])).toBeGreaterThan(verderblich(rezepte[0]));
+  });
+  it('lässt Fisch an Abenden zu, an denen er erlaubt ist', () => {
+    const neu = wocheWuerfeln({ rezepte: [rezepte[3]], bewertungen: [], gegessen: [], plan: [], tage: ['2026-12-16'], fischOkVon: () => true });
+    expect(neu).toEqual([{ datum: '2026-12-16', rezept_id: 'fisch' }]);
   });
 });

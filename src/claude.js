@@ -8,6 +8,9 @@ import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
 
+/** Die sieben Küchen, eine davon steht immer als erster Tag am Rezept. */
+export const KUECHE_TAGS = KUECHEN.map((k) => k.tags[0]);
+
 /** Wer an einem Abend isst: zusammen (kein Fisch) oder eine Person allein. */
 function werIsst(eintrag) {
   if (!eintrag?.fuer) return 'zusammen, kein Fisch';
@@ -24,7 +27,7 @@ function rezeptRegeln() {
     '- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.',
     `- Bei "geraete" nur: ${GERAETE.join(', ')}.`,
     '- "bild" ist freiwillig: Nur wenn du per Websuche ein echtes Foto genau dieses Gerichts findest, den direkten Bildlink (endet auf .jpg, .png oder .webp). Nie einen Link erfinden oder raten, im Zweifel weglassen.',
-    `- Bei "tags" immer zuerst genau eine Küche: ${KUECHEN.map((k) => k.tags[0]).join(', ')}. Danach weitere sinnvolle Tags, z. B. schnell, vegetarisch, Ofen, Thermomix, Meal-Prep, Fisch.`,
+    `- Bei "tags" immer zuerst genau eine Küche: ${KUECHE_TAGS.join(', ')}. Danach weitere sinnvolle Tags, z. B. schnell, vegetarisch, Ofen, Thermomix, Meal-Prep, Fisch.`,
     '',
   ];
 }
@@ -78,6 +81,40 @@ export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fisc
   return z.join('\n');
 }
 
+/**
+ * Prompt für genau ein Rezept nach Wunsch (Seite „Neues Rezept“).
+ * Teil A: feste Vorlage und Schreibregeln. Teil B: der Wunsch.
+ * Teil C (nur mit mitKontext): Vorrat und Namen der vorhandenen Rezepte, sonst nichts aus der App.
+ */
+export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vorrat = [], heute }) {
+  const z = [];
+  z.push(`Du hilfst bei einem Rezept für eine Abendessen-App. Schreibe zuerst kurz einen Vorschlag mit Titel, Dauer, Geräten, Zutatenüberblick und dem Anteil des Thermomix. Stelle höchstens zwei kurze Rückfragen, zum Beispiel zu Belag oder Schärfe. Erst wenn ich den Vorschlag bestätigt habe, gib das Rezept als JSON in einem Codeblock aus. Mengen für ${HAUSHALT_PERSONEN} Personen, jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück). Jeder Schritt beginnt mit einer Überschrift und Zeit, zum Beispiel „Teig kneten (ca. 5 Min.): …“. Geräte nur aus ${GERAETE.join(', ')}. Der erste Tag-Eintrag ist eine Küche (${KUECHE_TAGS.join(', ')}). Kein Fisch und keine Meeresfrüchte. Bild und Quelle weglassen, außer ich nenne sie.`);
+  z.push('');
+  z.push('Regeln für das JSON (die App prüft sie und lehnt das Rezept sonst ab):');
+  z.push(`- "geraete" nur aus: ${GERAETE.join(', ')}.`);
+  z.push(`- Der erste Eintrag in "tags" ist genau eine dieser Küchen: ${KUECHE_TAGS.join(', ')}. Danach gern weitere Tags wie schnell oder vegetarisch.`);
+  z.push('- Zeiten in den Schritten als „12 Min.“ schreiben, daraus macht die App beim Kochen Timer.');
+  z.push('- Mengen musst du im Schritt nicht wiederholen.');
+  z.push('');
+  z.push('Format:');
+  z.push(JSON.stringify({ neue_rezepte: [{
+    titel: '...', portionen: HAUSHALT_PERSONEN, dauer_min: 25, geraete: ['Pfanne'], tags: ['italienisch', 'schnell'],
+    quelle: 'optional', bild: 'optional', zutaten: [{ menge: '200 g', name: 'Spaghetti' }], schritte: ['Überschrift (ca. 10 Min.): Text'],
+  }] }));
+  z.push('');
+  z.push(`Mein Wunsch: ${wunsch.trim().replace(/\s+/g, ' ')}`);
+  if (mitKontext) {
+    const rest = reste(vorrat, heute).map((r) => r.zutat);
+    const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+    z.push('');
+    z.push('Damit nichts doppelt wird:');
+    z.push(`- Reste im Vorrat, gern verwenden: ${rest.length ? rest.join(', ') : '–'}`);
+    z.push(`- Grundvorrat (Zwiebeln, Knoblauch, Gewürze, Öl, Reis …) haben wir da, gerade leer: ${leer.length ? leer.join(', ') : '–'}`);
+    z.push(`- Diese Rezepte haben wir schon, bitte kein gleiches: ${rezepte.length ? [...rezepte].map((r) => r.titel).sort((a, b) => a.localeCompare(b, 'de')).join(', ') : '–'}`);
+  }
+  return z.join('\n');
+}
+
 /** Wie viel Neues Claude vorschlagen soll */
 export const MODI = {
   neu: 'Vor allem neue Gerichte: mindestens 4 Abende mit neuen Rezepten, die übrigen gern mit gut bewerteten aus unserer Liste.',
@@ -90,7 +127,7 @@ const BEISPIEL_NEU = {
   portionen: 2,
   dauer_min: 25,
   geraete: ['Pfanne', 'Thermomix'],
-  tags: ['schnell', 'vegetarisch'],
+  tags: ['italienisch', 'schnell', 'vegetarisch'],
   quelle: 'Cookidoo: Name des Rezepts (nur wenn es eins ist)',
   bild: 'https://… direkter Link auf ein Foto (.jpg/.png/.webp), nur wenn per Websuche gefunden, sonst weglassen',
   zutaten: [{ menge: '500 g', name: 'Gnocchi' }, { menge: '1', name: 'Zwiebel' }],
@@ -228,8 +265,15 @@ function neuesRezept(e, nr) {
   if (!Array.isArray(schritte)) return { fehler: `${nr} („${titel}“): "schritte" muss eine Liste sein.` };
   schritte = schritte.slice(0, 40).map((x) => text120(x, 1500).replace(/^\d+[.)]\s*/, '')).filter(Boolean);
   if (!schritte.length) return { fehler: `${nr} („${titel}“): keine Schritte.` };
-  const geraete = GERAETE.filter((g) => (Array.isArray(e.geraete) ? e.geraete : []).some((x) => normName(x) === normName(g)));
-  const tags = [...new Map([...(Array.isArray(e.tags) ? e.tags : []), 'von Claude']
+  const name = `${nr} („${titel}“)`;
+  if (e.geraete != null && !Array.isArray(e.geraete)) return { fehler: `${name}: "geraete" muss eine Liste sein.` };
+  const fremd = (e.geraete ?? []).filter((x) => !GERAETE.some((g) => normName(g) === normName(x)));
+  if (fremd.length) return { fehler: `${name}: Gerät ${fremd.map((x) => `„${x}“`).join(', ')} gibt es nicht. Erlaubt: ${GERAETE.join(', ')}.` };
+  const geraete = GERAETE.filter((g) => (e.geraete ?? []).some((x) => normName(x) === normName(g)));
+  const ersterTag = Array.isArray(e.tags) ? text120(e.tags[0], 40) : '';
+  const kueche = KUECHE_TAGS.find((k) => normName(k) === normName(ersterTag));
+  if (!kueche) return { fehler: `${name}: Der erste Tag muss die Küche sein (${KUECHE_TAGS.join(', ')}), ${ersterTag ? `nicht „${ersterTag}“` : 'es gibt aber keine Tags'}.` };
+  const tags = [...new Map([kueche, ...e.tags.slice(1), 'von Claude']
     .map((t) => text120(t, 40)).filter(Boolean).map((t) => [normName(t), t])).values()].slice(0, 12);
   const dauer = parseInt(e.dauer_min, 10);
   const portionen = parseInt(e.portionen, 10);
@@ -277,15 +321,17 @@ export function planEinlesen(text, { rezepte, wochenTage, wochenplan = [], neueI
   const bilder = [];
   if (daten.neue_rezepte != null && !Array.isArray(daten.neue_rezepte)) fehler.push('"neue_rezepte" muss eine Liste sein.');
   (Array.isArray(daten.neue_rezepte) ? daten.neue_rezepte : []).slice(0, 14).forEach((e, i) => {
+    const vorhanden = nachName.get(normName(text120(e?.titel ?? e?.name)));
+    if (vorhanden && !neueRezepte.includes(vorhanden)) { // gibt es schon: das bestehende nehmen, höchstens das Bild übernehmen
+      schonDa.push(vorhanden.titel);
+      const bild = bildLink(e.bild);
+      if (bild && !vorhanden.bild) bilder.push({ id: vorhanden.id, titel: vorhanden.titel, bild });
+      return;
+    }
     const { rezept, fehler: f } = neuesRezept(e, `Neues Rezept ${i + 1}`);
     if (f) { fehler.push(f); return; }
     const key = normName(rezept.titel);
-    if (nachName.has(key)) { // gibt es schon: das bestehende nehmen, höchstens das Bild übernehmen
-      const alt = nachName.get(key);
-      schonDa.push(alt.titel);
-      if (rezept.bild && !alt.bild) bilder.push({ id: alt.id, titel: alt.titel, bild: rezept.bild });
-      return;
-    }
+    if (nachName.has(key)) { fehler.push(`Neues Rezept ${i + 1}: „${rezept.titel}“ kommt doppelt vor.`); return; }
     const neu = { id: neueId(), ...rezept };
     nachName.set(key, neu);
     neueRezepte.push(neu);
