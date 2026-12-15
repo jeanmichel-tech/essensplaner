@@ -5,13 +5,16 @@ import { demoModus, ladeAlles } from '../db.js';
 export default function einstellungen(el, ctx) {
   const bekannt = [...ctx.daten.bewertungen.map((b) => b.person), ...ctx.daten.wochenplan.map((p) => p.fuer)];
 
-  // Verwalter-Modus: fünfmal schnell auf die Überschrift tippen
+  // Verwalter-Modus: fünfmal auf die Überschrift tippen. Gezählt wird beim Loslassen des Fingers,
+  // weil das iPhone schnelle Tipps auf Text sonst als Markieren versteht.
   let tipps = 0;
   let uhr = null;
-  const titelTipp = () => {
+  const titelTipp = (e) => {
+    e.preventDefault();
     tipps += 1;
     clearTimeout(uhr);
-    uhr = setTimeout(() => { tipps = 0; }, 1500);
+    uhr = setTimeout(() => { tipps = 0; }, 2500);
+    if (tipps >= 2 && tipps < 5) { toast(`Noch ${5 - tipps}× tippen …`); return; }
     if (tipps < 5) return;
     tipps = 0;
     setzeVerwalter(!istVerwalter());
@@ -20,7 +23,7 @@ export default function einstellungen(el, ctx) {
   };
 
   el.append(
-    h('h1', { onclick: titelTipp }, 'Einstellungen'),
+    h('h1', { class: 'tipp-titel', onpointerup: titelTipp }, 'Einstellungen'),
     istVerwalter() ? h('section', { class: 'abschnitt verwaltung' },
       h('h2', {}, 'Verwaltung'),
       h('p', { class: 'hinweis' }, 'Nur auf diesem Handy sichtbar. Ausschalten: fünfmal auf „Einstellungen“ tippen.'),
@@ -57,6 +60,7 @@ export default function einstellungen(el, ctx) {
       knopf('Jetzt neu laden', async () => {
         try { await ladeAlles(); ctx.render(); toast('Aktualisiert.', 'ok'); } catch (e) { toast(`Laden fehlgeschlagen: ${e.message}`, 'fehler'); }
       }, 'zweit'),
+      h('p', { class: 'hinweis version' }, `Version vom ${__VERSION__}`),
     ),
   );
 }
