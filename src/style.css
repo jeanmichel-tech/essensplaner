@@ -993,3 +993,40 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .abend-held .wer-isst { align-self: flex-start; }
 .einkauf-ansicht .segment-knopf[aria-pressed='true'] { background: var(--lagune); border-color: var(--lagune); color: #fff; }
 .person-fisch-titel { font-weight: 750; font-size: 15px; color: var(--leise); margin-bottom: -6px; }
+
+/* Ein Einstieg für neue Rezepte, in der Lagunen-Welle */
+.neu-welle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 24px 20px 20px;
+  border: 0;
+  border-radius: var(--rund-karte);
+  background: linear-gradient(170deg, #0a9aa6, var(--lagune-tief));
+  box-shadow: 0 5px 0 #00434b;
+  color: #fff;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+.neu-welle::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 12' preserveAspectRatio='none'%3E%3Cpath d='M0 0 H60 V4 C45 12 30 0 15 6 S0 6 0 6Z' fill='%23fdf3e2'/%3E%3C/svg%3E") repeat-x;
+  background-size: 60px 12px;
+}
+.neu-welle:active { transform: translateY(3px); box-shadow: 0 2px 0 #00434b; }
+.neu-welle:focus-visible { outline: 3px solid var(--mango); outline-offset: 3px; }
+.neu-welle-plus { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--mango); color: #3d2600; }
+.neu-welle-text { display: grid; gap: 2px; }
+.neu-welle-text strong { font-family: var(--titel); font-size: 24px; font-weight: 600; line-height: 1.15; }
+.neu-welle-text span { color: #d4f3f1; font-size: 15px; font-weight: 650; }
+.claude-stepper { justify-self: start; }
+.claude-klein { font-size: 15px; }
+.claude-block p.claude-klein { color: #d4f3f1; }
+[hidden] { display: none !important; }

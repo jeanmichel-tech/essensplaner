@@ -1,9 +1,9 @@
-import { h, knopf, toast, GERAETE } from '../ui.js';
+import { h, knopf, toast, GERAETE, ich, ichFisch } from '../ui.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { fischErkannt } from '../regeln.js';
 import { KUECHEN, kuecheGewaehlt, kuecheVon, setzeKuecheTags } from '../ordnung.js';
-import { einzelRezeptText } from '../claude.js';
+import { einzelRezeptText, sammelText } from '../claude.js';
 import { heute } from '../datum.js';
 
 export default function rezeptForm(el, ctx) {
@@ -114,6 +114,7 @@ export default function rezeptForm(el, ctx) {
   el.append(
     h('h1', {}, vorher ? 'Rezept bearbeiten' : 'Neues Rezept'),
     vorher ? null : promptBlock(ctx),
+    vorher ? null : h('h2', { class: 'zwischentitel' }, 'Oder selbst eintragen'),
     h('form', { class: 'formular', oninput: () => { markiereFisch(); markiereKueche(); }, onsubmit: (e) => { e.preventDefault(); speichern(); } },
       h('label', { class: 'feld' }, h('span', {}, 'Titel'), titel),
       h('div', { class: 'zwei-felder' },
@@ -161,17 +162,50 @@ export default function rezeptForm(el, ctx) {
   );
 }
 
-/** Prompt für Claude: ein Rezept nach Wunsch. Antwort kommt über „Antwort einfügen“ zurück. */
+/**
+ * Prompt für Claude. Anzahl per Plus/Minus: bei 1 ein Rezept genau nach Wunsch,
+ * ab 2 mehrere passende Rezepte für die Sammlung. Antwort kommt über „Antwort einfügen“ zurück.
+ */
 function promptBlock(ctx) {
-  const wahl = (ctx.zustand.ui.einzel ??= { wunsch: '', kontext: false });
+  const wahl = (ctx.zustand.ui.einzel ??= { wunsch: '', kontext: false, anzahl: 1 });
+  wahl.anzahl ??= 1;
+  const MAX = 12;
+
   const wunsch = h('textarea', {
     id: 'einzel-wunsch', class: 'textfeld', rows: 2, value: wahl.wunsch,
-    placeholder: 'z. B. Pizzabrötchen, überbacken, mit Creme fraîche',
     oninput: (e) => { wahl.wunsch = e.target.value; },
   });
+  const wunschLabel = h('label', { class: 'claude-label', for: 'einzel-wunsch' });
+  const haken = h('label', { class: 'claude-haken' },
+    h('input', { type: 'checkbox', checked: wahl.kontext, onchange: (e) => { wahl.kontext = e.target.checked; } }),
+    h('span', {}, 'Vorrat und vorhandene Rezepte mitschicken, damit nichts doppelt wird'),
+  );
+  const mehrHinweis = h('p', { class: 'claude-klein' }, 'Eure vorhandenen Rezepte und Bewertungen gehen mit, damit Claude nichts doppelt vorschlägt und euren Geschmack trifft.');
+  const wert = h('span', { class: 'stepper-wert', 'aria-live': 'polite' });
+  const minus = h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Ein Rezept weniger', onclick: () => setze(wahl.anzahl - 1) }, '−');
+  const plus = h('button', { type: 'button', class: 'stepper-knopf', 'aria-label': 'Ein Rezept mehr', onclick: () => setze(wahl.anzahl + 1) }, '+');
+
+  function setze(n) {
+    wahl.anzahl = Math.min(MAX, Math.max(1, n));
+    const eins = wahl.anzahl === 1;
+    wert.textContent = eins ? '1 Rezept' : `${wahl.anzahl} Rezepte`;
+    minus.disabled = wahl.anzahl <= 1;
+    plus.disabled = wahl.anzahl >= MAX;
+    wunschLabel.textContent = eins ? 'Was möchtest du kochen?' : 'Worauf habt ihr Lust? (optional)';
+    wunsch.placeholder = eins
+      ? 'z. B. Pizzabrötchen, überbacken, mit Creme fraîche'
+      : 'z. B. schnelle Feierabendküche, mal was Indisches, Ofengerichte';
+    haken.hidden = !eins;
+    mehrHinweis.hidden = eins;
+  }
+  setze(wahl.anzahl);
+
   async function erzeugen() {
-    if (!wahl.wunsch.trim()) { toast('Schreib zuerst kurz deinen Wunsch.'); wunsch.focus(); return; }
-    const text = einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, heute: heute() });
+    const eins = wahl.anzahl === 1;
+    if (eins && !wahl.wunsch.trim()) { toast('Schreib zuerst kurz, was du kochen möchtest.'); wunsch.focus(); return; }
+    const text = eins
+      ? einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, heute: heute() })
+      : sammelText({ ...ctx.daten, anzahl: wahl.anzahl, wunsch: wahl.wunsch, fischName: ichFisch() ? ich() || null : null });
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
       await navigator.clipboard.writeText(text);
@@ -180,16 +214,17 @@ function promptBlock(ctx) {
       ctx.navigiere('claude', { modus: 'anzeigen', text });
     }
   }
+
   return h('section', { class: 'claude-block oben' },
-    h('h2', {}, 'Rezept mit Claude'),
-    h('p', {}, 'Wunsch eintragen, Prompt kopieren und in Claude einfügen. Das fertige JSON fügst du hier wieder ein.'),
+    h('h2', {}, 'Mit Claude'),
+    h('p', {}, 'Prompt kopieren, in Claude einfügen, das fertige JSON hier wieder einfügen.'),
     h('div', { class: 'claude-wahl' },
-      h('label', { class: 'claude-label', for: 'einzel-wunsch' }, 'Wunsch'),
+      h('span', { class: 'claude-label' }, 'Wie viele?'),
+      h('div', { class: 'stepper claude-stepper', role: 'group', 'aria-label': 'Anzahl Rezepte' }, minus, wert, plus),
+      wunschLabel,
       wunsch,
-      h('label', { class: 'claude-haken' },
-        h('input', { type: 'checkbox', checked: wahl.kontext, onchange: (e) => { wahl.kontext = e.target.checked; } }),
-        h('span', {}, 'Vorrat und vorhandene Rezepte mitschicken, damit nichts doppelt wird'),
-      ),
+      haken,
+      mehrHinweis,
     ),
     h('div', { class: 'knopf-stapel' },
       knopf('Prompt erzeugen', erzeugen, 'primaer'),
