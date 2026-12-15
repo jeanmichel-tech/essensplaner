@@ -31,7 +31,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; background: var(--sand); }
+html { -webkit-text-size-adjust: 100%; background: var(--sand); touch-action: manipulation; } /* kein Doppeltipp-Zoom */
 
 body {
   margin: 0;
@@ -396,7 +396,7 @@ body.ohne-leiste .inhalt { padding-bottom: calc(env(safe-area-inset-bottom) + 12
 .eingabe::placeholder, .textfeld::placeholder { color: var(--leise); -webkit-text-fill-color: var(--leise); opacity: 1; }
 .eingabe:focus, .textfeld:focus { border-color: var(--tuerkis); outline: none; box-shadow: 0 0 0 4px var(--lagune-hauch); }
 .textfeld { line-height: 1.5; resize: vertical; }
-.textfeld.gross { font-size: 15px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+.textfeld.gross { font-size: 16px; /* unter 16px zoomt iOS beim Tippen ins Feld */ font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 select.eingabe { appearance: none; }
 .eingabe.kurz { max-width: 11em; }
 

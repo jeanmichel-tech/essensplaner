@@ -70,6 +70,12 @@ function navigiere(ansicht, param = null, { ersetzen = false } = {}) {
   window.scrollTo(0, 0);
 }
 
+// Die App soll sich wie eine App anfühlen: kein Zoomen mit zwei Fingern (iOS ignoriert user-scalable=no)
+for (const art of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(art, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 window.addEventListener('popstate', (e) => {
   const s = e.state ?? { ansicht: 'woche', param: null };
   zustand.ansicht = ANSICHTEN[s.ansicht] ? s.ansicht : 'woche';
