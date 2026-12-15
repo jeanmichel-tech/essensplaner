@@ -297,6 +297,7 @@ export function rezeptDetail(el, ctx) {
         ctx.aendern('gegessen', { id: crypto.randomUUID(), datum: heute(), rezept_id: rezept.id });
         toast('Im Log eingetragen.', 'ok');
       }, gegessenHeute ? 'erledigt' : 'zweit'),
+      knopf('Mit KI ändern', () => ctx.navigiere('umschreiben', rezept.id), 'zweit'),
       knopf('Bearbeiten', () => ctx.navigiere('rezept-form', rezept.id), 'zweit'),
       knopf('Rezept löschen', async () => {
         if (!confirm(`„${rezept.titel}“ mit allen Bewertungen und Log-Einträgen löschen? Das lässt sich nicht rückgängig machen.`)) return;

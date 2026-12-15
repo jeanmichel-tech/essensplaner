@@ -573,3 +573,38 @@ describe('Prompt: Was koche ich heute?', () => {
     expect(t).toContain('Worauf ich heute Lust habe: was Warmes');
   });
 });
+
+import { umschreibText, umschreibenEinlesen } from '../src/claude.js';
+
+describe('Rezept mit KI ändern', () => {
+  const alt = r('x', 'Mozzarella-Gnocchi', {
+    portionen: 2, dauer_min: 30, geraete: ['Ofen', 'Thermomix'], tags: ['italienisch', 'von Claude'], bild: 'data:image/jpeg;base64,abc', fisch: false,
+    zutaten: [{ menge: '500 g', name: 'Gnocchi' }, { menge: '1 Kugel', name: 'Mozzarella' }],
+    schritte: ['Gnocchi im Thermomix (ca. 3 Min.): …', 'Überbacken (ca. 15 Min.): …'],
+  });
+  it('Prompt enthält Rezept und Wunsch, ohne internen Tag', () => {
+    const t = umschreibText(alt, 'Nudeln im  Topf statt Thermomix');
+    expect(t).toContain('Meine Änderung: Nudeln im Topf statt Thermomix');
+    expect(t).toContain('"titel": "Mozzarella-Gnocchi"');
+    expect(t).not.toContain('von Claude');
+    expect(t).not.toContain('base64');
+  });
+  it('aktualisiert dasselbe Rezept und beschreibt die Unterschiede', () => {
+    const neu = { rezept: { titel: 'Mozzarella-Gnocchi', portionen: 2, dauer_min: 35, geraete: ['Ofen', 'Topf'], tags: ['italienisch'],
+      zutaten: [{ menge: '500 g', name: 'Gnocchi' }, { menge: '2 Kugeln', name: 'Mozzarella' }, { menge: '1 TL', name: 'Salz' }],
+      schritte: ['Gnocchi im Topf (ca. 3 Min.): …', 'Überbacken (ca. 15 Min.): …'] } };
+    const e = umschreibenEinlesen('Ich ändere …\n```json\n' + JSON.stringify(neu) + '\n```', alt);
+    expect(e.ok).toBe(true);
+    expect(e.aenderung).toMatchObject({ id: 'x', dauer_min: 35, geraete: ['Topf', 'Ofen'], tags: ['italienisch', 'von Claude'] });
+    expect(e.aenderung.bild).toBeUndefined(); // Bild bleibt unangetastet
+    expect(e.unterschiede).toEqual(expect.arrayContaining([
+      'Dauer: 30 → 35 min', 'Geräte: Ofen, Thermomix → Topf, Ofen', 'Neue Zutaten: 1 TL Salz',
+      'Andere Menge: Mozzarella 1 Kugel → 2 Kugeln', 'Schritte: 1 von 2 geändert',
+    ]));
+  });
+  it('lehnt Fehler ab und ändert nichts', () => {
+    const e = umschreibenEinlesen('{"rezept": {"titel": "X", "geraete": ["Wok"], "tags": ["italienisch"], "zutaten": ["1 Ei"], "schritte": ["x"]}}', alt);
+    expect(e.ok).toBe(false);
+    expect(e.fehler[0]).toMatch(/„Wok“ gibt es nicht/);
+  });
+});

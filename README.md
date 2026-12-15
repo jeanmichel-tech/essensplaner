@@ -96,6 +96,11 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 2. Die KI schlägt drei neue Gerichte vor, die eure Reste verbrauchen, und meidet, was ihr gerade hattet. Sag ihr, was dir gefällt oder nicht, bis eins passt.
 3. Mit „das nehmen wir“ gibt sie das JSON aus → „Antwort einfügen“ → „Anlegen und heute kochen“. Das Rezept steht dann heute im Wochenplan.
 
+**Rezept mit KI ändern** (im Rezept unten „Mit KI ändern“):
+1. Eintippen, was anders sein soll, z. B. „Nudeln im Topf statt im Thermomix“ → „Prompt kopieren“ → in Claude oder ChatGPT einfügen.
+2. Die Antwort einfügen → „Änderungen ansehen“ zeigt, was sich ändert (Dauer, Geräte, Zutaten, Schritte) → „Rezept aktualisieren“.
+Es entsteht kein neues Rezept. Bild, Bewertungen und Log bleiben.
+
 **Mit Claude planen** (unten auf „Woche“):
 1. Wählen, wie viel Neues ihr wollt („Vor allem Neues“, „Mischung“, „Nur unsere“), optional Wünsche eintippen.
 2. „Text für Claude kopieren“ → in der Claude-App auf dem Handy in einen neuen Chat einfügen.

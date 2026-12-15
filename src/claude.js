@@ -479,3 +479,98 @@ function bilderEinlesen(liste, rezepte) {
 }
 
 export const _intern = { jsonTeil, tagZuIndex, plusTage };
+
+// ── Ein vorhandenes Rezept von der KI ändern lassen ─────────
+
+/** Rezept so, wie es die KI sehen soll (ohne interne Felder). */
+function rezeptFuerKi(r) {
+  return {
+    titel: r.titel,
+    portionen: r.portionen ?? HAUSHALT_PERSONEN,
+    dauer_min: r.dauer_min ?? null,
+    geraete: r.geraete ?? [],
+    tags: (r.tags ?? []).filter((t) => t !== 'von Claude'),
+    zutaten: (r.zutaten ?? []).map((z) => ({ menge: z.menge ?? '', name: z.name })),
+    schritte: r.schritte ?? [],
+  };
+}
+
+/** Prompt: dieses eine Rezept nach Wunsch ändern, Antwort als komplettes JSON. */
+export function umschreibText(rezept, wunsch) {
+  const z = [];
+  z.push('Du hilfst, ein Rezept in unserer Abendessen-App zu ändern. Unten steht das Rezept als JSON.');
+  z.push('');
+  z.push(`Meine Änderung: ${wunsch.trim().replace(/\s+/g, ' ')}`);
+  z.push('');
+  z.push('So gehst du vor:');
+  z.push('- Ändere nur, was dafür nötig ist: Zutaten, Mengen, Schritte, Dauer, Geräte. Alles andere bleibt gleich, auch der Titel, außer er passt nicht mehr.');
+  z.push('- Sag mir zuerst in zwei, drei Sätzen, was du änderst. Gib danach das komplette geänderte Rezept als JSON in einem Codeblock aus.');
+  z.push('- Wenn ich noch etwas ändern möchte, gib danach wieder das komplette JSON aus.');
+  z.push('');
+  z.push('Regeln für das JSON (die App prüft sie und lehnt das Rezept sonst ab):');
+  z.push(`- "geraete" nur aus: ${GERAETE.join(', ')}.`);
+  z.push(`- Der erste Eintrag in "tags" ist genau eine dieser Küchen: ${KUECHE_TAGS.join(', ')}.`);
+  z.push('- Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück).');
+  z.push('- Jeder Schritt beginnt mit einer Überschrift und Zeit, z. B. „Nudeln kochen (ca. 10 Min.): …“. Zeiten als „12 Min.“, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.');
+  z.push('');
+  z.push('Unser Rezept:');
+  z.push(JSON.stringify({ rezept: rezeptFuerKi(rezept) }, null, 1));
+  return z.join('\n');
+}
+
+/**
+ * Liest die geänderte Fassung. Nimmt {"rezept": {…}}, {"neue_rezepte": [{…}]} oder das Rezept direkt.
+ * Bild, Fisch-Einstellung und eigene Felder bleiben, nur der Inhalt wird ersetzt.
+ * @returns {{ok: true, aenderung: object, unterschiede: string[]} | {ok: false, fehler: string[]}}
+ */
+export function umschreibenEinlesen(text, alt) {
+  if (!text || !text.trim()) return { ok: false, fehler: ['Das Feld ist leer. Bitte die Antwort der KI einfügen.'] };
+  let daten;
+  try {
+    daten = JSON.parse(jsonTeil(text));
+  } catch (e) {
+    return { ok: false, fehler: [`Das ist kein gültiges JSON (${e.message}).`] };
+  }
+  const roh = daten?.rezept ?? (Array.isArray(daten?.neue_rezepte) ? daten.neue_rezepte[0] : null) ?? (daten?.titel ? daten : null);
+  if (!roh) return { ok: false, fehler: ['Im JSON steht kein Rezept. Erwartet wird {"rezept": {…}}.'] };
+  const { rezept, fehler } = neuesRezept(roh, 'Rezept');
+  if (fehler) return { ok: false, fehler: [fehler] };
+  const vonClaude = (alt.tags ?? []).includes('von Claude');
+  const aenderung = {
+    id: alt.id,
+    titel: rezept.titel,
+    portionen: rezept.portionen,
+    dauer_min: rezept.dauer_min,
+    geraete: rezept.geraete,
+    tags: rezept.tags.filter((t) => t !== 'von Claude').concat(vonClaude ? ['von Claude'] : []),
+    zutaten: rezept.zutaten,
+    schritte: rezept.schritte,
+    quelle: rezept.quelle ?? alt.quelle ?? null,
+  };
+  return { ok: true, aenderung, unterschiede: unterschiede(alt, aenderung) };
+}
+
+/** Kurz in Worten, was sich ändert. */
+function unterschiede(alt, neu) {
+  const u = [];
+  if (alt.titel !== neu.titel) u.push(`Titel: „${alt.titel}“ → „${neu.titel}“`);
+  if ((alt.dauer_min ?? null) !== neu.dauer_min) u.push(`Dauer: ${alt.dauer_min ?? '–'} → ${neu.dauer_min ?? '–'} min`);
+  if ((alt.portionen ?? HAUSHALT_PERSONEN) !== neu.portionen) u.push(`Personen: ${alt.portionen ?? HAUSHALT_PERSONEN} → ${neu.portionen}`);
+  const g = (x) => (x ?? []).join(', ') || '–';
+  if (g(alt.geraete) !== g(neu.geraete)) u.push(`Geräte: ${g(alt.geraete)} → ${g(neu.geraete)}`);
+  const zText = (z) => `${z.menge ? `${z.menge} ` : ''}${z.name}`;
+  const altZ = new Map((alt.zutaten ?? []).map((z) => [normName(z.name), z]));
+  const neuZ = new Map(neu.zutaten.map((z) => [normName(z.name), z]));
+  const weg = [...altZ.keys()].filter((k) => !neuZ.has(k)).map((k) => altZ.get(k).name);
+  const dazu = [...neuZ.keys()].filter((k) => !altZ.has(k)).map((k) => zText(neuZ.get(k)));
+  const menge = [...neuZ.keys()].filter((k) => altZ.has(k) && (altZ.get(k).menge ?? '') !== (neuZ.get(k).menge ?? '')).map((k) => `${neuZ.get(k).name} ${altZ.get(k).menge || '–'} → ${neuZ.get(k).menge || '–'}`);
+  if (dazu.length) u.push(`Neue Zutaten: ${dazu.join(', ')}`);
+  if (weg.length) u.push(`Fällt weg: ${weg.join(', ')}`);
+  if (menge.length) u.push(`Andere Menge: ${menge.join(', ')}`);
+  const altS = alt.schritte ?? [];
+  const geaendert = neu.schritte.filter((x, i) => x !== altS[i]).length + Math.max(0, altS.length - neu.schritte.length);
+  if (geaendert) u.push(`Schritte: ${geaendert} von ${neu.schritte.length} geändert${altS.length !== neu.schritte.length ? ` (vorher ${altS.length})` : ''}`);
+  const t = (x) => (x ?? []).filter((y) => y !== 'von Claude').join(', ');
+  if (t(alt.tags) !== t(neu.tags)) u.push(`Tags: ${t(alt.tags) || '–'} → ${t(neu.tags) || '–'}`);
+  return u;
+}

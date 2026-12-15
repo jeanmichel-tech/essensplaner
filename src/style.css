@@ -1062,3 +1062,8 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .heute-karte-titel { font-family: var(--titel); font-size: 22px; font-weight: 600; color: var(--tinte); }
 .heute-karte-sub { color: var(--mango-text); font-size: 15px; font-weight: 650; }
 .heute-karte-inhalt { padding: 0 18px 18px; }
+
+/* Rezept mit KI ändern */
+.umschreib-vorschau { margin-top: 22px; padding: 18px; border: 2px solid var(--lagune); border-radius: var(--rund-karte); background: var(--muschel); }
+.umschreib-vorschau h2 { margin-top: 0; }
+.unterschiede { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }

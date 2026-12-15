@@ -12,6 +12,7 @@ import { rezeptListe, rezeptDetail } from './ansichten/rezepte.js';
 import rezeptForm from './ansichten/rezept-form.js';
 import log from './ansichten/log.js';
 import claude from './ansichten/claude.js';
+import umschreiben from './ansichten/umschreiben.js';
 import einstellungen from './ansichten/einstellungen.js';
 import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
@@ -32,6 +33,7 @@ const ANSICHTEN = {
   rezept: { render: rezeptDetail, tab: 'rezepte', zurueck: true },
   waehlen: { render: rezeptListe, tab: 'woche', zurueck: true, titel: 'Rezept wählen' },
   'rezept-form': { render: rezeptForm, tab: 'rezepte', zurueck: true, formular: true },
+  umschreiben: { render: umschreiben, tab: 'rezepte', zurueck: true, titel: 'Rezept ändern', formular: true },
   kochen: { render: kochModus, tab: 'rezepte', zurueck: true, titel: 'Kochmodus', formular: true, ohneLeiste: true },
   claude: { render: claude, tab: 'woche', zurueck: true, formular: true },
   einstellungen: { render: einstellungen, zurueck: true },
