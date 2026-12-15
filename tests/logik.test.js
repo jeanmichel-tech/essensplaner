@@ -744,3 +744,18 @@ describe('Mag ich nicht', async () => {
     expect(t).not.toContain('Oliven (Schommi)');
   });
 });
+
+describe('Was koche ich an einem anderen Tag?', async () => {
+  const { heuteText } = await import('../src/claude.js');
+  const basis = { rezepte: [], bewertungen: [], gegessen: [], vorrat: [], heute: '2026-12-15' };
+  it('nennt den Tag und dessen Regeln', () => {
+    const t = heuteText({ ...basis, tag: '2026-12-17', planHeute: { datum: '2026-12-17', fuer: 'Schommi', fisch_ok: true }, wunsch: 'was Schnelles' });
+    expect(t).toContain('Abendessen für Donnerstag, 17.12.');
+    expect(t).toContain('nur ich (Schommi)');
+    expect(t).toContain('Fisch und Meeresfrüchte sind am Donnerstag erlaubt');
+    expect(t).toContain('Worauf ich am Donnerstag Lust habe: was Schnelles');
+  });
+  it('ohne Tag bleibt es heute', () => {
+    expect(heuteText(basis)).toContain('für heute (Dienstag, 15.12.)');
+  });
+});

@@ -145,45 +145,71 @@ export function rezeptListe(el, ctx) {
   zeichne();
 }
 
+/** Wer isst an dem Abend, in Worten: „Ihr esst zusammen, ohne Fisch.“ */
+function werText(plan) {
+  if (plan?.fuer) return `Nur ${plan.fuer} isst${plan.fisch_ok ? ', Fisch ist erlaubt' : ', ohne Fisch'}.`;
+  return 'Ihr esst zusammen, ohne Fisch.';
+}
+
 /**
- * „Was koche ich heute?“: Prompt für eine KI (Claude, ChatGPT …), die neue Gerichte vorschlägt,
- * zuerst die Reste verbraucht und nachfragt, bis eins passt. Das JSON landet direkt im heutigen Abend.
+ * „Was koche ich …?“ für einen Abend: Prompt für eine KI (Claude, ChatGPT …), die neue Gerichte vorschlägt,
+ * zuerst die Reste verbraucht und nachfragt, bis eins passt. Das JSON landet direkt an dem Abend.
+ * Die Regeln des Abends (zusammen oder allein, Fisch, wer was nicht mag) kommen aus dem Wochenplan.
  */
-function heuteVorschlag(ctx) {
+function tagInhalt(ctx, tag) {
   const { daten } = ctx;
-  const tag = heute();
-  const wahl = (ctx.zustand.ui.heuteVorschlag ??= { wunsch: '' });
-  const restNamen = reste(daten.vorrat, tag).map((r) => r.zutat);
+  const wuensche = (ctx.zustand.ui.tagWunsch ??= {});
+  const plan = daten.wochenplan.find((p) => p.datum === tag);
+  const wann = tag === heute() ? 'heute' : `am ${wochentagName(tag)}`;
 
   function kopieren() {
-    const text = heuteText({ ...daten, heute: tag, wunsch: wahl.wunsch, planHeute: daten.wochenplan.find((p) => p.datum === tag) });
+    const text = heuteText({ ...daten, heute: heute(), tag, wunsch: wuensche[tag] ?? '', planHeute: plan });
     anKiSchicken(meineKi(), text, {
       zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }),
       danach: 'Hin und her, bis es passt. Das JSON dann hier unter „Antwort einfügen“.',
     });
   }
 
+  return h('div', { class: 'heute-karte-inhalt' },
+    h('p', { class: 'hinweis' }, `Der Text geht an deine KI. Sie schlägt drei neue Gerichte vor. Du sagst, was dir gefällt und was nicht, bis eins passt. Das Rezept fügst du hier ein, dann steht es gleich ${wann} im Wochenplan.`),
+    h('p', { class: `tag-ki-wer${plan?.fuer ? ' allein' : ''}` }, icon('personen', 18), h('span', {}, werText(plan))),
+    h('label', { class: 'feld' },
+      h('span', {}, 'Worauf hast du Lust? (optional)'),
+      h('textarea', {
+        class: 'textfeld', rows: 2, value: wuensche[tag] ?? '',
+        placeholder: 'z. B. was Warmes, schnell, gern mit Nudeln',
+        oninput: (e) => { wuensche[tag] = e.target.value; },
+      }),
+    ),
+    h('div', { class: 'knopf-stapel' },
+      knopf('An meine KI schicken', kopieren, 'primaer'),
+      knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte', fuerDatum: tag }), 'zweit'),
+      kiHinweis(meineKi(), ctx),
+    ),
+  );
+}
+
+/** Aufklappbare Karte „Was koche ich heute?“ auf der Rezepte-Seite. */
+function heuteVorschlag(ctx) {
+  const restNamen = reste(ctx.daten.vorrat, heute()).map((r) => r.zutat);
   return h('details', { class: 'heute-karte', open: !!ctx.zustand.ui.heuteOffen, ontoggle: (e) => { ctx.zustand.ui.heuteOffen = e.currentTarget.open; } },
     h('summary', {},
       h('span', { class: 'heute-karte-titel' }, 'Was koche ich heute?'),
       h('span', { class: 'heute-karte-sub' }, restNamen.length ? `Neue Ideen, die eure Reste verbrauchen: ${restNamen.join(', ')}` : 'Neue Ideen von deiner KI, passend zu dem, was da ist'),
     ),
-    h('div', { class: 'heute-karte-inhalt' },
-      h('p', { class: 'hinweis' }, 'Der Text geht an deine KI. Sie schlägt drei neue Gerichte vor. Du sagst, was dir gefällt und was nicht, bis eins passt. Das Rezept fügst du hier ein, dann steht es gleich heute im Wochenplan.'),
-      h('label', { class: 'feld' },
-        h('span', {}, 'Worauf hast du Lust? (optional)'),
-        h('textarea', {
-          class: 'textfeld', rows: 2, value: wahl.wunsch,
-          placeholder: 'z. B. was Warmes, schnell, gern mit Nudeln',
-          oninput: (e) => { wahl.wunsch = e.target.value; },
-        }),
-      ),
-      h('div', { class: 'knopf-stapel' },
-        knopf('An meine KI schicken', kopieren, 'primaer'),
-        knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte', fuerHeute: true }), 'zweit'),
-        kiHinweis(meineKi(), ctx),
-      ),
-    ),
+    tagInhalt(ctx, heute()),
+  );
+}
+
+/** Eigene Seite „Was koche ich am …?“, geöffnet von einem Tag im Wochenplan. */
+export function tagKi(el, ctx) {
+  const tag = ctx.zustand.param?.datum ?? heute();
+  if (tag < heute()) { el.append(h('p', { class: 'hinweis' }, 'Dieser Abend ist schon vorbei.')); return; }
+  const restNamen = reste(ctx.daten.vorrat, heute()).map((r) => r.zutat);
+  el.append(
+    h('h1', {}, tag === heute() ? 'Was koche ich heute?' : `Was koche ich am ${wochentagName(tag)}?`),
+    h('p', { class: 'hinweis' }, `${wochentagName(tag)}, ${kurzDatum(tag)}${restNamen.length ? ` · Reste, die weg müssen: ${restNamen.join(', ')}` : ''}. Wer isst, stellst du im Wochenplan am Tag ein.`),
+    h('section', { class: 'heute-karte tag-ki' }, tagInhalt(ctx, tag)),
   );
 }
 

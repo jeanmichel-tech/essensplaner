@@ -8,7 +8,7 @@ import { vielleichtUebrig } from './vorrat.js';
 import woche from './ansichten/woche.js';
 import einkauf from './ansichten/einkauf.js';
 import vorrat from './ansichten/vorrat.js';
-import { rezeptListe, rezeptDetail } from './ansichten/rezepte.js';
+import { rezeptListe, rezeptDetail, tagKi } from './ansichten/rezepte.js';
 import rezeptForm from './ansichten/rezept-form.js';
 import log from './ansichten/log.js';
 import claude from './ansichten/claude.js';
@@ -35,6 +35,7 @@ const ANSICHTEN = {
   log: { render: log, titel: 'Gegessen' },
   rezept: { render: rezeptDetail, tab: 'rezepte', zurueck: true },
   waehlen: { render: rezeptListe, tab: 'woche', zurueck: true, titel: 'Rezept wählen' },
+  tagKi: { render: tagKi, tab: 'woche', zurueck: true, titel: 'Mit KI', formular: true },
   'rezept-form': { render: rezeptForm, tab: 'rezepte', zurueck: true, formular: true },
   umschreiben: { render: umschreiben, tab: 'rezepte', zurueck: true, titel: 'Rezept ändern', formular: true },
   kochen: { render: kochModus, tab: 'rezepte', zurueck: true, titel: 'Kochmodus', formular: true, ohneLeiste: true },

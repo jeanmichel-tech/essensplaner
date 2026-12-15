@@ -173,6 +173,9 @@ export default function woche(el, ctx) {
               ? [knopf('Neu würfeln', () => wuerfeln(datum, [rezept.id]), 'zweit'), istHeute ? gegessenKnopf() : null]
               : knopf('Vorschlag', () => wuerfeln(datum), 'primaer'),
             auswahl(datum, rezept?.id),
+            knopf([icon('funken', 18), istHeute ? 'Was koche ich heute?' : `Was koche ich am ${wochentagName(datum)}?`], () => ctx.navigiere('tagKi', { datum }), 'leise', {
+              class: 'knopf knopf-leise abend-waehlen abend-ki', 'aria-label': `Mit deiner KI ein neues Gericht für ${wochentagName(datum)} finden`,
+            }),
           ),
       ),
     );

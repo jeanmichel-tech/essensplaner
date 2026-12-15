@@ -137,8 +137,12 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
  * bis eins passt. Erst dann kommt das JSON für die App.
  * @param planHeute Eintrag im Wochenplan für heute (wer isst, Fisch erlaubt?)
  */
-export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan = [], personen: wer = [], heute, wunsch = '', planHeute = null }) {
+export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan = [], personen: wer = [], heute, tag = null, wunsch = '', planHeute = null }) {
   const z = [];
+  // Für welchen Abend (Standard: heute). Reste zählen ab heute, „kürzlich“ rund um den Abend.
+  const abend = tag ?? heute;
+  const istHeute = abend === heute;
+  const wann = istHeute ? 'heute' : `am ${wochentagName(abend)}`;
   const allein = planHeute?.fuer;
   const personen = allein ? 1 : HAUSHALT_PERSONEN;
   const fischOk = !!planHeute?.fisch_ok;
@@ -146,8 +150,8 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
   const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
   const kuerzlich = [...new Set([
-    ...gegessen.filter((g) => { const d = tageZwischen(g.datum, heute); return d >= 0 && d < 7; }).map((g) => titel.get(g.rezept_id)),
-    ...wochenplan.filter((p) => p.rezept_id && Math.abs(tageZwischen(p.datum, heute)) < 7).map((p) => titel.get(p.rezept_id)),
+    ...gegessen.filter((g) => { const d = tageZwischen(g.datum, abend); return d >= 0 && d < 7; }).map((g) => titel.get(g.rezept_id)),
+    ...wochenplan.filter((p) => p.rezept_id && Math.abs(tageZwischen(p.datum, abend)) < 7).map((p) => titel.get(p.rezept_id)),
   ].filter(Boolean))];
   const lieblinge = rezepte
     .map((r) => ({ r, s: durchschnitt(bewertungen, r.id) }))
@@ -156,7 +160,7 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
     .slice(0, 8)
     .map((x) => x.r.titel);
 
-  z.push(`Hallo, hilf mir bitte, ein Abendessen für heute (${wochentagName(heute)}, ${kurzDatum(heute)}) zu finden. Es essen ${allein ? `nur ich (${allein})` : `${HAUSHALT_PERSONEN} Personen`}.`);
+  z.push(`Hallo, hilf mir bitte, ein Abendessen für ${istHeute ? `heute (${wochentagName(abend)}, ${kurzDatum(abend)})` : `${wochentagName(abend)}, ${kurzDatum(abend)}`} zu finden. Es essen ${allein ? `nur ich (${allein})` : `${HAUSHALT_PERSONEN} Personen`}.`);
   z.push('');
   z.push('So gehen wir vor:');
   z.push('1. Schlag mir 3 verschiedene Gerichte vor, die es in unserer Sammlung noch nicht gibt (Liste unten). Pro Gericht: Name, ein Satz dazu, Dauer, Geräte, welche Reste es verbraucht, was ich noch kaufen müsste und was der Thermomix übernehmen kann.');
@@ -169,11 +173,11 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
     : '- Gerade sind keine Reste da. Lieber Gerichte mit wenigen frischen Zutaten, damit nichts übrig bleibt.');
   z.push(`- Grundvorrat haben wir da (Zwiebeln, Knoblauch, Gewürze, Öl, Reis, Nudeln, Mehl, Butter, Eier …)${leer.length ? `, gerade leer: ${leer.join(', ')}` : ''}.`);
   z.push('- Möglichst wenig zusätzlich einkaufen. Alltagstauglich, eher 20 bis 45 Minuten.');
-  z.push(fischOk ? '- Fisch und Meeresfrüchte sind heute erlaubt.' : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  z.push(fischOk ? `- Fisch und Meeresfrüchte sind ${wann} erlaubt.` : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
   if (magNichtZeile(wer, allein)) z.push(magNichtZeile(wer, allein));
   if (kuerzlich.length) z.push(`- Nichts, was wir gerade erst hatten oder diese Woche geplant ist: ${kuerzlich.join(', ')}.`);
   if (lieblinge.length) z.push(`- Das mögen wir besonders, als Hinweis auf unseren Geschmack: ${lieblinge.join(', ')}.`);
-  if (wunsch.trim()) z.push(`- Worauf ich heute Lust habe: ${wunsch.trim().replace(/\s+/g, ' ')}`);
+  if (wunsch.trim()) z.push(`- Worauf ich ${wann} Lust habe: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   z.push('');
   z.push(`Unsere Küche: ${GERAETE.join(', ')}.`);
   for (const g of GEWOHNHEITEN) z.push(`- ${g}`);

@@ -1124,3 +1124,13 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
 .mag-nicht-neu { display: flex; gap: 8px; align-items: center; margin: 4px 0 10px; }
 .mag-nicht-neu .eingabe { flex: 1; min-width: 0; }
 .mag-nicht-neu .knopf { flex: none; width: auto; margin: 0; }
+
+/* „Was koche ich am …?“ am Tag */
+.abend-ki { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tag-ki-wer {
+  display: flex; align-items: center; gap: 8px; font-weight: 700; margin: 0 0 14px;
+  padding: 8px 14px; border-radius: 999px; background: rgba(23, 56, 74, 0.07); width: fit-content;
+}
+.tag-ki-wer.allein { background: #fbe7b5; }
+.tag-ki-wer .icon { flex: none; }
+.heute-karte.tag-ki > .heute-karte-inhalt { padding-top: 18px; }
