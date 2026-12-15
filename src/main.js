@@ -14,6 +14,7 @@ import log from './ansichten/log.js';
 import claude from './ansichten/claude.js';
 import umschreiben from './ansichten/umschreiben.js';
 import einstellungen from './ansichten/einstellungen.js';
+import { willkommen } from './willkommen.js';
 import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
 const TABS = [
@@ -198,6 +199,7 @@ async function start() {
 
   history.replaceState({ ansicht: 'woche', param: null }, '', location.href);
   render();
+  willkommen([...db.daten.bewertungen.map((b) => b.person), ...db.daten.wochenplan.map((p) => p.fuer)], render);
   if (gestartet) return;
   gestartet = true;
   db.beiAenderung(render);

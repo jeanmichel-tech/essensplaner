@@ -126,6 +126,26 @@ function kiChips(gewaehlt, waehlen) {
   return h('div', { class: 'chips', role: 'group', 'aria-label': 'Deine KI' }, knoepfe);
 }
 
+/** Legt eine Person an (oder findet sie) und macht sie auf diesem Handy aktiv. */
+export function personAnlegen(name, fisch) {
+  const liste = personen();
+  const da = liste.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+  if (da) { if (fisch != null) da.fisch = fisch; } else liste.push({ name: name.trim(), fisch: !!fisch });
+  speicherePersonen(liste);
+  const weg = JSON.parse(localStorage.getItem('abendessen_personen_weg') || '[]');
+  localStorage.setItem('abendessen_personen_weg', JSON.stringify(weg.filter((n) => n.toLowerCase() !== name.trim().toLowerCase())));
+  aktiviere(da?.name ?? name.trim());
+}
+
+/** Speichert die KI der aktiven Person. */
+export function setzeMeineKi(id) {
+  const liste = personen();
+  const p = liste.find((x) => x.name === ich());
+  if (!p) return;
+  p.ki = id;
+  speicherePersonen(liste);
+}
+
 /** Macht eine Person auf diesem Handy aktiv. */
 export function aktiviere(name) {
   const p = personen().find((x) => x.name === name);
