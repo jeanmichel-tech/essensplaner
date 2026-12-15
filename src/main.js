@@ -15,6 +15,8 @@ import claude from './ansichten/claude.js';
 import umschreiben from './ansichten/umschreiben.js';
 import einstellungen from './ansichten/einstellungen.js';
 import { willkommen } from './willkommen.js';
+import nachrichtenSeite from './ansichten/nachrichten.js';
+import { neueNachrichtenZeigen } from './nachrichten.js';
 import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
 
 const TABS = [
@@ -38,6 +40,7 @@ const ANSICHTEN = {
   kochen: { render: kochModus, tab: 'rezepte', zurueck: true, titel: 'Kochmodus', formular: true, ohneLeiste: true },
   claude: { render: claude, tab: 'woche', zurueck: true, formular: true },
   einstellungen: { render: einstellungen, zurueck: true },
+  nachrichten: { render: nachrichtenSeite, zurueck: true, titel: 'Nachrichten', formular: true },
 };
 
 const zustand = { ansicht: 'woche', param: null, woche: wochenStart(heute()), ui: {} };
@@ -152,6 +155,7 @@ async function abgleichen() {
     const geaendert = await db.ladeAlles();
     const tippt = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     if (geaendert && !ANSICHTEN[zustand.ansicht]?.formular && !tippt) render();
+    neueNachrichtenZeigen(db.daten.nachrichten, db.aendern);
   } catch { /* offline: beim nächsten Mal */ }
 }
 
@@ -199,7 +203,8 @@ async function start() {
 
   history.replaceState({ ansicht: 'woche', param: null }, '', location.href);
   render();
-  willkommen([...db.daten.bewertungen.map((b) => b.person), ...db.daten.wochenplan.map((p) => p.fuer)], render);
+  const nachrichtenZeigen = () => neueNachrichtenZeigen(db.daten.nachrichten, db.aendern);
+  if (!willkommen([...db.daten.bewertungen.map((b) => b.person), ...db.daten.wochenplan.map((p) => p.fuer)], () => { render(); nachrichtenZeigen(); })) nachrichtenZeigen();
   if (gestartet) return;
   gestartet = true;
   db.beiAenderung(render);

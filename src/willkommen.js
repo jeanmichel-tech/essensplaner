@@ -13,7 +13,7 @@ export const fragenNoetig = () => !spaeter && (!ich() || !meineKi());
  * @param bekannte Namen aus den gemeinsamen Daten (Bewertungen, Wochenplan)
  */
 export function willkommen(bekannte = [], fertig) {
-  if (!fragenNoetig() || document.querySelector('.frage-fenster')) return;
+  if (!fragenNoetig() || document.querySelector('.frage-fenster')) return false;
   const fenster = h('dialog', { class: 'frage-fenster', 'aria-labelledby': 'willkommen-titel' });
   const schliessen = () => { fenster.close(); fenster.remove(); fertig?.(); };
   fenster.addEventListener('cancel', (e) => e.preventDefault()); // nicht aus Versehen wegwischen
@@ -71,4 +71,5 @@ export function willkommen(bekannte = [], fertig) {
   if (ich() && personen().some((p) => p.name === ich())) welcheKi(); else werBistDu();
   document.body.append(fenster);
   fenster.showModal();
+  return true;
 }

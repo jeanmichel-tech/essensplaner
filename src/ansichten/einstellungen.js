@@ -1,11 +1,31 @@
 import { h, knopf, toast, personWahl } from '../ui.js';
+import { istVerwalter, setzeVerwalter } from '../nachrichten.js';
 import { demoModus, ladeAlles } from '../db.js';
 
 export default function einstellungen(el, ctx) {
   const bekannt = [...ctx.daten.bewertungen.map((b) => b.person), ...ctx.daten.wochenplan.map((p) => p.fuer)];
 
+  // Verwalter-Modus: fünfmal schnell auf die Überschrift tippen
+  let tipps = 0;
+  let uhr = null;
+  const titelTipp = () => {
+    tipps += 1;
+    clearTimeout(uhr);
+    uhr = setTimeout(() => { tipps = 0; }, 1500);
+    if (tipps < 5) return;
+    tipps = 0;
+    setzeVerwalter(!istVerwalter());
+    toast(istVerwalter() ? 'Verwaltung ist auf diesem Handy an.' : 'Verwaltung ist auf diesem Handy aus.', 'ok');
+    ctx.render();
+  };
+
   el.append(
-    h('h1', {}, 'Einstellungen'),
+    h('h1', { onclick: titelTipp }, 'Einstellungen'),
+    istVerwalter() ? h('section', { class: 'abschnitt verwaltung' },
+      h('h2', {}, 'Verwaltung'),
+      h('p', { class: 'hinweis' }, 'Nur auf diesem Handy sichtbar. Ausschalten: fünfmal auf „Einstellungen“ tippen.'),
+      knopf('Nachricht schreiben', () => ctx.navigiere('nachrichten'), 'primaer'),
+    ) : null,
     h('section', { class: 'abschnitt' },
       h('h2', {}, 'Wer benutzt dieses Handy?'),
       h('p', { class: 'hinweis' }, 'Tippe auf den Namen, der dieses Handy benutzt. Der Name steht an den Bewertungen. Wer allein isst, bekommt Fisch nur vorgeschlagen, wenn er ihn mag.'),

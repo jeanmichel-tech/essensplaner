@@ -103,13 +103,22 @@ create table if not exists public.einkauf_abgehakt (
   primary key (woche, zutat)
 );
 
+create table if not exists public.nachrichten (
+  id uuid primary key default gen_random_uuid(),
+  text text not null check (char_length(text) between 1 and 500),
+  von text not null,
+  an text,                                   -- leer = an alle außer dem Absender
+  erstellt_am timestamptz not null default now(),
+  gelesen_von text[] not null default '{}'
+);
+
 -- ─────────────────────────────────────────────────────────────
 -- 3) Zugriffsregeln: alles nur mit gültigem Haushalts-Code
 -- ─────────────────────────────────────────────────────────────
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos'] loop
+  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos','nachrichten'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists haushalt_zugriff on public.%I', t);
     execute format(

@@ -70,6 +70,8 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 
 **Beim ersten Öffnen** fragt die App auf jedem Handy einmal „Wer bist du?“ und „Mit welcher KI arbeitest du?“. Gespeichert wird nur auf diesem Handy, die Antwort auf einem Handy gilt nicht für das andere. „Später“ verschiebt die Frage bis zum nächsten Öffnen.
 
+**Verwaltung und kleine Nachrichten:** In den Einstellungen fünfmal schnell auf die Überschrift „Einstellungen“ tippen, dann erscheint auf diesem Handy der Bereich „Verwaltung“ (genauso wieder ausschalten). Dort unter „Nachricht schreiben“ eine kurze Nachricht an alle oder an eine Person senden, z. B. „Ich koche heute für uns“. Sie erscheint beim nächsten Öffnen auf dem anderen Handy, bis sie mit „Danke!“ weggetippt wird. Unter „Gesendet“ steht, wer sie gelesen hat. Für bestehende Datenbanken einmal `supabase/update-2026-12-nachrichten.sql` ausführen.
+
 **An meine KI schicken:** Überall, wo die App einen Text für die KI baut, öffnet dieser Knopf die KI aus deinem Profil. Bei Claude, ChatGPT und Le Chat steht der Text schon im neuen Chat, du musst nur noch abschicken. Ist der Text für einen Link zu lang (z. B. Wochenplanung mit vielen Rezepten) oder kann die KI das nicht (Gemini, Copilot, andere), öffnet sich ein leerer Chat. Der Text liegt immer auch in der Zwischenablage. Die Antwort kopierst du wie bisher zurück in die App. Neue Rezepte von der KI bekommen den Tag „von KI“.
 
 ---

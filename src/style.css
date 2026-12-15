@@ -1087,3 +1087,22 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .frage-neu { display: grid; gap: 10px; margin-bottom: 6px; }
 .frage-klein { font-size: 15px; font-weight: 700; color: var(--leise); }
 .frage-fenster > .knopf-leise { width: 100%; margin-top: 4px; }
+
+/* Kleine Nachrichten */
+.nachricht-fenster {
+  width: min(90vw, 400px); border: 0; border-radius: var(--rund-karte); padding: 26px 22px 18px;
+  background: var(--muschel); color: var(--tinte); box-shadow: 0 18px 50px rgba(23, 56, 74, 0.35);
+  border-top: 10px solid var(--mango);
+}
+.nachricht-fenster::backdrop { background: rgba(0, 92, 102, 0.55); }
+.nachricht-kopf { margin: 0 0 10px; font-weight: 800; color: var(--mango-text); }
+.nachricht-text { margin: 0 0 14px; font-family: var(--titel); font-size: 28px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nachricht-von { margin: 0 0 20px; color: var(--leise); }
+.nachricht-fenster .knopf { width: 100%; }
+.nachricht-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.nachricht-liste li { background: var(--muschel); border-radius: 18px; padding: 14px 16px 6px; box-shadow: var(--stand); }
+.nachricht-liste-text { margin: 0 0 4px; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nachricht-liste-info { margin: 0; font-size: 15px; color: var(--leise); }
+.nachricht-liste .gelesen { color: var(--palme); }
+.textfeld.nachricht-feld { font-family: var(--schrift); font-size: 18px; line-height: 1.4; margin-bottom: 10px; }
+label.person-fisch-titel { display: block; margin-bottom: 6px; }

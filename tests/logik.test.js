@@ -671,3 +671,21 @@ describe('Zweck steht nur in der Überschrift', () => {
     expect(hinweise('Fleisch anbraten (ca. 4 Min.): Öl erhitzen, Fleisch anbraten, salzen und pfeffern.')).toEqual(['1 TL']);
   });
 });
+
+import { ungelesen, fuerMich } from '../src/nachrichten.js';
+
+describe('Kleine Nachrichten', () => {
+  const n = [
+    { id: 1, von: 'Jean-Michel', an: null, text: 'Ich koche heute', erstellt_am: '2026-12-15T15:00:00Z', gelesen_von: [] },
+    { id: 2, von: 'Jean-Michel', an: 'Becky', text: 'Freu dich', erstellt_am: '2026-12-15T14:00:00Z', gelesen_von: [] },
+    { id: 3, von: 'Jean-Michel', an: 'Sam', text: 'Nur für Sam', erstellt_am: '2026-12-15T13:00:00Z', gelesen_von: [] },
+    { id: 4, von: 'Jean-Michel', an: null, text: 'Schon gelesen', erstellt_am: '2026-12-14T13:00:00Z', gelesen_von: ['Becky'] },
+  ];
+  it('zeigt Becky ihre und die an alle, älteste zuerst, ohne gelesene', () => {
+    expect(ungelesen(n, 'Becky').map((x) => x.id)).toEqual([2, 1]);
+  });
+  it('der Absender bekommt seine eigenen Nachrichten nicht', () => {
+    expect(ungelesen(n, 'Jean-Michel')).toEqual([]);
+    expect(fuerMich(n[0], '')).toBe(false);
+  });
+});
