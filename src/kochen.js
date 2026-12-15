@@ -77,16 +77,17 @@ export function mengenImText(text, faktor = 1) {
  * Teilt einen Schritt in Stücke: Text, Mengen aus dem Text und Mengen-Hinweise hinter Zutaten.
  * @returns {{teile: Array<{text: string, art?: 'menge'|'hinweis'}>, zutaten: Array}} zutaten = in diesem Schritt erwähnt
  */
-export function schrittTeile(schritt, zutaten = [], faktor = 1) {
+export function schrittTeile(schritt, zutaten = [], faktor = 1, { titel = '' } = {}) {
   const infos = zutaten.filter((z) => z?.name?.trim()).map(zutatInfo);
   // Erst schauen, welche Zutaten schon mit Menge im Text stehen, dann aufbauen.
-  const imText = durchgang(schritt, infos, faktor, new Set()).imText;
-  const { teile, erwaehnt } = durchgang(schritt, infos, faktor, imText);
+  // Die Überschrift („Nudelwasser aufsetzen“) zählt mit, wenn es um den Zweck einer Zutat geht
+  const zweckText = normName(`${titel ?? ''} ${schritt}`);
+  const imText = durchgang(schritt, infos, faktor, new Set(), zweckText).imText;
+  const { teile, erwaehnt } = durchgang(schritt, infos, faktor, imText, zweckText);
   return { teile, zutaten: zutaten.filter((z) => erwaehnt.has(z)) };
 }
 
-function durchgang(schritt, infos, faktor, schonDa) {
-  const schrittNorm = normName(schritt);
+function durchgang(schritt, infos, faktor, schonDa, schrittNorm) {
   const gezeigt = new Set(schonDa);
   const imText = new Set();
   const erwaehnt = new Set();

@@ -244,7 +244,7 @@ export const grundPortionen = (rezept) => rezept.portionen || HAUSHALT_PERSONEN;
 /** Schritt als Text mit hervorgehobenen Mengen */
 export function schrittInhalt(schritt, rezept, faktor, { mitTitel = true } = {}) {
   const kopf = schrittKopf(schritt);
-  const { teile } = schrittTeile(kopf.text, rezept.zutaten ?? [], faktor);
+  const { teile } = schrittTeile(kopf.text, rezept.zutaten ?? [], faktor, { titel: kopf.titel });
   return [mitTitel && kopf.titel ? [h('strong', { class: 'schritt-titel' }, kopf.titel), ' '] : null, teile.map((t) => (t.art === 'menge'
     ? h('strong', { class: 'menge-text' }, t.text)
     : t.art === 'hinweis' ? h('span', { class: 'menge-hinweis' }, t.text) : t.text))];

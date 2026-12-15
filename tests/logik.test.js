@@ -650,3 +650,24 @@ describe('Doppelte Zutaten im Schritt', () => {
     expect(nichtKaufenTest('Wassermelone')).toBe(false);
   });
 });
+
+describe('Zweck steht nur in der Überschrift', () => {
+  // Genau so wie im echten Rezept „Champignon-Rahmgeschnetzeltes“
+  const zutaten = [
+    { menge: '200 ml', name: 'Sahne' }, { menge: '100 ml', name: 'Wasser (für die Soße)' }, { menge: '1 TL', name: 'Salz' },
+    { menge: '250 g', name: 'Bandnudeln' }, { menge: '2000 ml', name: 'Wasser (für die Nudeln)' }, { menge: '1 EL', name: 'Salz (für das Nudelwasser)' },
+  ];
+  const hinweise = (schritt) => {
+    const kopf = schrittKopf(schritt);
+    return schrittTeile(kopf.text, zutaten, 1, { titel: kopf.titel }).teile.filter((t) => t.art === 'hinweis').map((t) => t.text);
+  };
+  it('Nudelwasser aufsetzen: 2000 ml Wasser und 1 EL Salz', () => {
+    expect(hinweise('Nudelwasser aufsetzen (ca. 2 Min.): Wasser im Topf zum Kochen bringen und salzen, das heizt nebenher auf.')).toEqual(['2000 ml', '1 EL']);
+  });
+  it('Soße ansetzen: 100 ml Wasser', () => {
+    expect(hinweise('Soße ansetzen (ca. 5 Min.): Mehl darüberstäuben und kurz mitbraten, mit Wasser und Sahne ablöschen.')).toEqual(['100 ml', '200 ml']);
+  });
+  it('Fleisch anbraten: normales Salz', () => {
+    expect(hinweise('Fleisch anbraten (ca. 4 Min.): Öl erhitzen, Fleisch anbraten, salzen und pfeffern.')).toEqual(['1 TL']);
+  });
+});

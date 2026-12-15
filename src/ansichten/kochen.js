@@ -132,7 +132,7 @@ export default function kochModus(el, ctx) {
   } else if (k.schritt <= schritte.length) {
     const text = schritte[k.schritt - 1];
     const kopf = schrittKopf(text);
-    const { zutaten } = schrittTeile(kopf.text, rezept.zutaten ?? [], faktor);
+    const { zutaten } = schrittTeile(kopf.text, rezept.zutaten ?? [], faktor, { titel: kopf.titel });
     const mitMenge = zutaten.filter((z) => z.menge?.trim());
     const zeiten = timerAus(text);
     inhalt = h('div', { class: 'koch-karte' },
