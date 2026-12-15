@@ -1,4 +1,4 @@
-import { h, knopf, toast, ich } from '../ui.js';
+import { h, knopf, toast, ich, zeichnung } from '../ui.js';
 import { heute, kurzDatum, wochentagName } from '../datum.js';
 import { normName, zeileZuZutat } from '../einkauf.js';
 import { symbolVon, eintragVon, vorschlaege, OFT } from '../symbole.js';
@@ -20,6 +20,7 @@ export default function einkauf(el, ctx) {
 
   if (!l.abende.length && !l.nachkaufen.length && !extraOffen.length && !extraWagen.length) {
     el.append(h('div', { class: 'leer-zustand' },
+      zeichnung('korb'),
       h('p', {}, 'Nichts zu kaufen. Die Liste entsteht aus allen geplanten Abenden ab heute, aus dem, was im Vorrat leer ist, und aus dem, was ihr oben eintragt.'),
       knopf('Zum Wochenplan', () => ctx.navigiere('woche'), 'primaer'),
     ));
@@ -93,7 +94,9 @@ export default function einkauf(el, ctx) {
         type: 'button', class: 'segment-knopf', 'aria-pressed': String(ansicht === wert),
         onclick: () => { zustand.ui.einkaufAnsicht = wert; ctx.render(); },
       }, text))),
-    h('p', { class: 'zaehler' }, offenZahl ? `Noch ${offenZahl} ${offenZahl === 1 ? 'Sache' : 'Sachen'} zu kaufen` : 'Alles eingekauft.'),
+    offenZahl || !(l.imWagen.length || extraWagen.length)
+      ? h('p', { class: 'zaehler' }, offenZahl ? `Noch ${offenZahl} ${offenZahl === 1 ? 'Sache' : 'Sachen'} zu kaufen` : 'Alles eingekauft.')
+      : h('div', { class: 'alles-im-wagen', role: 'status' }, zeichnung('surfer'), h('strong', {}, 'Alles im Wagen!'), h('span', {}, 'Ab nach Hause, der Abend kann kommen.')),
   );
 
   if (ansicht === 'bereich') {

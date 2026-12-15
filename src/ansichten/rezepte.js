@@ -1,4 +1,4 @@
-import { h, icon, knopf, sterne, sichererLink, ich, ichFisch, personWahl, personenWahl, toast, meineKi } from '../ui.js';
+import { h, icon, knopf, sterne, sichererLink, ich, ichFisch, personWahl, personenWahl, toast, meineKi, zeichnung } from '../ui.js';
 import { anKiSchicken, kiHinweis } from '../ki.js';
 import { normName, skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile } from '../kochen.js';
@@ -86,9 +86,9 @@ export function rezeptListe(el, ctx) {
       .filter((r) => !s || normName(r.titel).includes(s) || (r.zutaten ?? []).some((z) => normName(z.name).includes(s)))
       .sort(nachTitel);
     if (!treffer.length) {
-      bereich.replaceChildren(h('p', { class: 'leer-zustand' }, daten.rezepte.length
+      bereich.replaceChildren(h('div', { class: 'leer-zustand' }, zeichnung('muschel'), h('p', {}, daten.rezepte.length
         ? 'Kein Rezept passt zur Suche.'
-        : 'Noch keine Rezepte. Lege das erste an. Titel und Zutaten reichen für den Anfang.'));
+        : 'Noch keine Rezepte. Lege das erste an. Titel und Zutaten reichen für den Anfang.')));
       return;
     }
     // Bei Suche oder Filter: Treffer direkt zeigen, sonst nach Küche in Ordnern
@@ -240,8 +240,15 @@ function bewertungsBereich(rezept, ctx) {
     type: 'button',
     class: 'stern',
     'aria-label': `${n} ${n === 1 ? 'Stern' : 'Sterne'}`,
-    onclick: () => { gewaehlt = n; markiere(); },
+    onclick: () => { gewaehlt = n; markiere(); if (n === 5) funkeln(); },
   }, '★'));
+  // Fünf Sterne: die Sterne funkeln einmal kurz
+  const funkeln = () => sternKnoepfe.forEach((k, i) => {
+    k.classList.remove('funkelt');
+    void k.offsetWidth; // Animation neu starten
+    k.style.animationDelay = `${i * 60}ms`;
+    k.classList.add('funkelt');
+  });
   const markiere = () => sternKnoepfe.forEach((k, i) => {
     k.classList.toggle('an', i < gewaehlt);
     k.setAttribute('aria-pressed', String(i + 1 === gewaehlt));

@@ -1,4 +1,4 @@
-import { h, knopf, toast } from '../ui.js';
+import { h, knopf, toast, zeichnung } from '../ui.js';
 import { heute, kurzDatum, wochentagName } from '../datum.js';
 
 export default function log(el, ctx) {
@@ -25,7 +25,7 @@ export default function log(el, ctx) {
 
   const eintraege = [...daten.gegessen].sort((a, b) => b.datum.localeCompare(a.datum));
   if (!eintraege.length) {
-    el.append(h('p', { class: 'leer-zustand' }, 'Noch nichts eingetragen. Tipp: In der Woche kannst du bei heute und vergangenen Abenden „Gegessen?“ antippen.'));
+    el.append(h('div', { class: 'leer-zustand' }, zeichnung('topf'), h('p', {}, 'Noch nichts eingetragen. Tipp: In der Woche kannst du bei heute und vergangenen Abenden „Gegessen?“ antippen.')));
     return;
   }
 

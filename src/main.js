@@ -174,7 +174,25 @@ function surfer() {
     <circle cx="10.6" cy="13.4" r="2.3" fill="#17384a"/>
     <path d="M10.8 15.8 L11.8 24.5 M11.8 24.5 L9 32.6 M11.8 24.5 L14.6 32.6 M11.2 18 L15.5 20" stroke="#17384a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
     <path d="M3 33.2 Q20 36.4 37.5 32.4 Q37 35.4 33 36 Q19 38.2 4.6 35.6 Q2.6 35 3 33.2 Z" fill="#fff"/>`;
-  return h('span', { class: 'surfer' }, svg);
+  // Antippen: ein kleiner Sprung (nur zum Spaß)
+  return h('span', {
+    class: 'surfer',
+    'aria-hidden': 'true',
+    onpointerdown: (e) => {
+      e.stopPropagation();
+      const sek = Date.now() / 1000;
+      if (sek - surferZustand.sprungAb > 1.1) surferZustand.sprungAb = sek;
+    },
+  }, svg);
+}
+
+/** Die Sonne steht wie draußen: morgens hell, zur Kochzeit Abendrot, nachts der Mond. */
+function tageszeit() {
+  const std = new Date().getHours();
+  if (std >= 22 || std < 6) return 'nacht';
+  if (std >= 17) return 'abend';
+  if (std < 10) return 'morgen';
+  return 'tag';
 }
 
 function kopf(def) {
@@ -186,9 +204,9 @@ function kopf(def) {
     h('span', { class: 'kopf-titel' }, def.titel ?? ''),
     // Die Sonne ist der Knopf zu den Einstellungen
     aufEinstellungen
-      ? h('span', { class: 'kopf-sonne-platz' }, h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }, icon('einstellungen', 20)))
+      ? h('span', { class: 'kopf-sonne-platz' }, h('span', { class: `kopf-sonne sonne-${tageszeit()}`, 'aria-hidden': 'true' }, icon('einstellungen', 20)))
       : h('button', { type: 'button', class: 'kopf-sonne-knopf', 'aria-label': 'Einstellungen', onclick: () => navigiere('einstellungen') },
-        h('span', { class: 'kopf-sonne', 'aria-hidden': 'true' }, icon('einstellungen', 20))),
+        h('span', { class: `kopf-sonne sonne-${tageszeit()}`, 'aria-hidden': 'true' }, icon('einstellungen', 20))),
     surfer(),
   );
 }

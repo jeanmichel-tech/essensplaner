@@ -74,6 +74,37 @@ export function personenWahl(anzahl, aendern) {
   );
 }
 
+// Kleine Strichzeichnungen für leere Seiten und schöne Momente, im Stil des Surfers
+const ZEICHNUNGEN = {
+  // Topf mit Dampf (Log)
+  topf: `<path d="M22 46h56l-4 26a8 8 0 0 1-8 7H34a8 8 0 0 1-8-7z" class="z-flaeche"/>
+    <path d="M22 46h56l-4 26a8 8 0 0 1-8 7H34a8 8 0 0 1-8-7zM16 46h68M26 52h-8M74 52h8"/>
+    <path d="M38 36c-4-5 4-8 0-13M50 36c-4-5 4-8 0-13M62 36c-4-5 4-8 0-13" class="z-hell"/>`,
+  // Strandtasche (Einkauf leer)
+  korb: `<path d="M24 42h52l-5 36H29z" class="z-flaeche"/>
+    <path d="M24 42h52l-5 36H29zM36 42c0-14 28-14 28 0"/>
+    <path d="M27 56h46M29 68h42" class="z-hell"/>`,
+  // Muschel (Rezepte leer)
+  muschel: `<path d="M50 78c-18 0-30-12-30-28 0-14 13-26 30-26s30 12 30 26c0 16-12 28-30 28z" class="z-flaeche"/>
+    <path d="M50 78c-18 0-30-12-30-28 0-14 13-26 30-26s30 12 30 26c0 16-12 28-30 28zM50 78V26M50 78 31 34M50 78l19-44M50 78 22 46M50 78l28-32"/>
+    <path d="M42 78h16l-3 6H45z"/>`,
+  // Surfer auf der Welle (Einkauf fertig)
+  surfer: `<path d="M8 74c10-6 18-6 28 0s18 6 28 0 18-6 28 0" class="z-hell"/>
+    <path d="M47 18c14 9 17 27 7 41h-4z" class="z-segel"/>
+    <path d="M47 17l3 43M33 39l21 2"/>
+    <circle cx="31" cy="27" r="4" class="z-kopf"/>
+    <path d="M31 31l2 15-5 13M33 46l5 13M32 35l9 4"/>
+    <path d="M18 62c18 4 36 4 54-1-1 4-5 5-9 6-14 2-28 2-42-1-3-1-4-2-3-4z" class="z-brett"/>`,
+};
+export function zeichnung(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 90');
+  svg.setAttribute('class', `zeichnung zeichnung-${name}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = ZEICHNUNGEN[name] ?? '';
+  return svg;
+}
+
 /** Sterne als Text, z. B. ★★★★☆ */
 export function sterne(n) {
   if (n == null) return null;

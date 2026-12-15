@@ -1230,3 +1230,49 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
   .wellen-flut svg { animation: wellen-blenden 0.8s ease forwards; transform: none; width: 100vw; opacity: 0; }
   @keyframes wellen-blenden { 40% { opacity: 0.5; } to { opacity: 0; } }
 }
+
+/* Sonne nach Tageszeit */
+.kopf-sonne.sonne-morgen { background: radial-gradient(circle, #fff1b8 0 45%, #ffd166 46% 100%); }
+.kopf-sonne.sonne-abend {
+  background: radial-gradient(circle, #ffc078 0 45%, #ff8a4c 46% 100%); color: #7a2e0e;
+  box-shadow: 0 0 0 4px rgba(255, 138, 76, 0.35), 0 0 0 9px rgba(255, 138, 76, 0.15);
+}
+.kopf-sonne.sonne-nacht {
+  background: radial-gradient(circle at 34% 36%, #e9eef2 0 22%, #f6f3e6 23% 100%); color: #4d6270;
+  box-shadow: 0 0 0 4px rgba(246, 243, 230, 0.25), 0 0 0 9px rgba(246, 243, 230, 0.1);
+}
+
+/* Surfer antippen: kleiner Sprung */
+.surfer { pointer-events: auto; cursor: pointer; }
+
+/* Fünf Sterne funkeln */
+.stern.funkelt { animation: funkeln 0.7s ease-out both; }
+@keyframes funkeln {
+  0% { transform: scale(1); text-shadow: none; }
+  35% { transform: scale(1.35) rotate(-8deg); text-shadow: 0 0 10px #ffd166, 0 0 2px #fff; }
+  100% { transform: scale(1); text-shadow: none; }
+}
+
+/* Strichzeichnungen */
+.zeichnung { display: block; width: 92px; height: auto; margin: 0 auto 12px; }
+.zeichnung path, .zeichnung circle { fill: none; stroke: var(--lagune-tief); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.zeichnung .z-flaeche { fill: var(--lagune-hauch); stroke: none; }
+.zeichnung .z-hell { stroke: var(--tuerkis); }
+.zeichnung .z-segel { fill: var(--koralle); stroke: none; }
+.zeichnung .z-kopf { fill: var(--lagune-tief); stroke: none; }
+.zeichnung .z-brett { fill: #fff; }
+
+/* Einkauf fertig */
+.alles-im-wagen {
+  display: grid; justify-items: center; gap: 2px; margin: 4px 0 14px; padding: 16px 16px 18px;
+  border-radius: var(--rund-karte); background: var(--lagune-hauch); color: var(--lagune-tief); text-align: center;
+  animation: im-wagen 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.alles-im-wagen .zeichnung { width: 104px; margin-bottom: 4px; }
+.alles-im-wagen strong { font-family: var(--titel); font-size: 24px; font-weight: 600; }
+.alles-im-wagen span { font-weight: 650; }
+@keyframes im-wagen { from { transform: scale(0.9); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stern.funkelt, .alles-im-wagen { animation: none; }
+}
