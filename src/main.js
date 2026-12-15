@@ -139,12 +139,13 @@ function render() {
     console.error(e);
     inhalt.replaceChildren(h('div', { class: 'fehler-box' }, `Anzeige fehlgeschlagen: ${e.message}`));
   }
-  app.replaceChildren(
+  // Leere Teile weglassen: replaceChildren schreibt sonst „null“ auf die Seite
+  app.replaceChildren(...[
     kopf(def),
     db.demoModus ? h('p', { class: 'demo-hinweis' }, 'Demo: Daten bleiben nur auf diesem Gerät.') : null,
     inhalt,
     def.ohneLeiste ? null : leiste(zustand.param?.modus === 'rezepte' ? 'rezepte' : def.tab ?? zustand.ansicht),
-  );
+  ].filter(Boolean));
   document.body.classList.toggle('ohne-leiste', !!def.ohneLeiste);
 }
 

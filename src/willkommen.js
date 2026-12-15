@@ -32,7 +32,7 @@ export function willkommen(bekannte = [], fertig) {
     }, text));
     const weiter = (name, f) => { personAnlegen(name, f); meineKi() ? fertigMit(`Hallo ${ich()}!`) : welcheKi(); };
 
-    fenster.replaceChildren(
+    fenster.replaceChildren(...[
       h('h2', { id: 'willkommen-titel' }, 'Wer bist du?'),
       h('p', {}, 'Die App merkt sich das nur auf diesem Handy. Dein Name steht an deinen Bewertungen.'),
       namen.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Wer bist du?' },
@@ -48,7 +48,7 @@ export function willkommen(bekannte = [], fertig) {
       h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Isst du Fisch?' }, fischKnoepfe),
       h('button', { type: 'submit', class: 'knopf knopf-zweit' }, 'Weiter')),
       knopf('Später', () => { spaeter = true; schliessen(); }, 'leise'),
-    );
+    ].filter(Boolean)); // leere Teile weglassen, sonst steht „null“ da
   }
 
   function welcheKi() {
