@@ -3,7 +3,7 @@ import { anKiSchicken, kiHinweis } from '../ki.js';
 import { normName, skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile } from '../kochen.js';
 import { HAUSHALT_PERSONEN } from '../kueche.js';
-import { durchschnitt, istFisch } from '../regeln.js';
+import { abneigungen, durchschnitt, istFisch, magNichtIn, magNichtText } from '../regeln.js';
 import { nachKueche } from '../ordnung.js';
 import { fotoBereich, vorschau } from '../foto.js';
 import { heuteText } from '../claude.js';
@@ -48,6 +48,11 @@ export function rezeptListe(el, ctx) {
         h('span', { class: 'rezept-eintrag-fuss' },
           schnitt != null ? h('span', { class: 'sterne' }, sterne(schnitt)) : null,
           istFisch(r) ? h('span', { class: `marke marke-fisch${fuerDatum && !planFuer?.fisch_ok ? ' warnung' : ''}` }, fuerDatum && !planFuer?.fisch_ok ? 'Fisch, isst nicht jeder!' : 'Fisch & Meer') : null,
+          (() => {
+            // Beim Auswählen zählt, wer an dem Abend isst; sonst alle
+            const t = magNichtIn(r, abneigungen(daten.personen, fuerDatum ? planFuer?.fuer : null));
+            return t.length ? h('span', { class: `marke marke-fisch${fuerDatum ? ' warnung' : ''}` }, magNichtText(t)) : null;
+          })(),
           planFuer?.rezept_id === r.id ? h('span', { class: 'marke' }, 'gerade geplant') : null,
           geplant.length ? h('span', { class: 'marke marke-fast' }, `schon am ${geplant.map((p) => wochentagName(p.datum).slice(0, 2)).join(', ')}`) : null,
         ),
@@ -270,6 +275,7 @@ export function rezeptDetail(el, ctx) {
       (rezept.geraete ?? []).map((g) => h('span', { class: 'marke marke-geraet' }, g)),
       (rezept.tags ?? []).map((t) => h('span', { class: 'marke marke-tag' }, t)),
       istFisch(rezept) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
+      (() => { const t = magNichtIn(rezept, abneigungen(ctx.daten.personen)); return t.length ? h('span', { class: 'marke marke-fisch' }, magNichtText(t)) : null; })(),
     ),
     (rezept.schritte ?? []).length
       ? knopf([icon('kochen', 24), 'Kochen starten'], () => ctx.navigiere('kochen', rezept.id), 'primaer', { class: 'knopf knopf-primaer breit knopf-gross' })

@@ -689,3 +689,58 @@ describe('Kleine Nachrichten', () => {
     expect(fuerMich(n[0], '')).toBe(false);
   });
 });
+
+describe('Mag ich nicht', async () => {
+  const { abneigungen, magNichtIn, magNichtText, magNichtStamm, vorschlag, wocheWuerfeln } = await import('../src/regeln.js');
+  const { magNichtZeile, heuteText } = await import('../src/claude.js');
+  const personen = [
+    { name: 'Becky', mag_nicht: ['Knoblauch', 'Champignons'] },
+    { name: 'Schommi', mag_nicht: ['Oliven'] },
+  ];
+  const champ = { id: 'c', titel: 'Champignon-Rahm', zutaten: [{ name: 'Champignons, braun', menge: '250 g' }, { name: 'Sahne', menge: '200 ml' }], tags: ['deutsch'] };
+  const knobi = { id: 'k', titel: 'Aglio e Olio', zutaten: [{ name: 'Knoblauchzehen', menge: '3 Stück' }, { name: 'Olivenöl', menge: '4 EL' }], tags: ['italienisch'] };
+  const pasta = { id: 'p', titel: 'Tomatenpasta', zutaten: [{ name: 'Spaghetti', menge: '250 g' }, { name: 'Olivenöl', menge: '2 EL' }, { name: 'Reis', menge: '1 EL' }], tags: ['italienisch'] };
+
+  it('Stamm erkennt Mehrzahl', () => {
+    expect(magNichtStamm('Champignons')).toBe('champignon');
+    expect(magNichtStamm('Zwiebeln')).toBe('zwiebel');
+    expect(magNichtStamm('Pilze')).toBe('pilz');
+  });
+
+  it('Treffer in Zutaten, Olivenöl zählt nicht als Oliven, „Ei“ trifft nicht Reis', () => {
+    const alle = abneigungen(personen);
+    expect(magNichtIn(champ, alle).map((t) => t.was)).toEqual(['Champignons']);
+    expect(magNichtIn(knobi, alle).map((t) => t.was)).toEqual(['Knoblauch']);
+    expect(magNichtIn(pasta, alle)).toEqual([]);
+    expect(magNichtIn(pasta, [{ person: 'X', was: 'Ei' }])).toEqual([]);
+    expect(magNichtText(magNichtIn(knobi, alle))).toBe('Becky mag nicht: Knoblauch');
+  });
+
+  it('Oberbegriff: Pilze trifft Champignons, auch im Titel', () => {
+    expect(magNichtIn(champ, [{ person: 'Becky', was: 'Pilze' }]).length).toBe(1);
+    expect(magNichtIn({ titel: 'Risotto mit Pilzen', zutaten: [{ name: 'Risottoreis' }] }, [{ person: 'Becky', was: 'Pilze' }]).length).toBe(1);
+  });
+
+  it('Isst nur eine Person, gilt nur ihre Liste', () => {
+    expect(abneigungen(personen, 'Schommi').map((t) => t.was)).toEqual(['Oliven']);
+    expect(magNichtIn(knobi, abneigungen(personen, 'Schommi'))).toEqual([]);
+  });
+
+  it('Würfeln lässt Rezepte weg, die jemand nicht mag', () => {
+    const basis = { rezepte: [champ, knobi, pasta], bewertungen: [], gegessen: [], plan: [] };
+    for (let i = 0; i < 10; i++) {
+      expect(vorschlag({ ...basis, datum: '2026-12-16', magNicht: abneigungen(personen), zufall: () => i / 10 }).id).toBe('p');
+    }
+    const woche = wocheWuerfeln({ ...basis, tage: ['2026-12-16', '2026-12-17'], magNichtVon: (d) => abneigungen(personen, d === '2026-12-17' ? 'Schommi' : null) });
+    expect(woche.find((w) => w.datum === '2026-12-16')?.rezept_id).toBe('p');
+    expect(['c', 'k']).toContain(woche.find((w) => w.datum === '2026-12-17')?.rezept_id);
+  });
+
+  it('Prompts nennen, was wer nicht mag', () => {
+    expect(magNichtZeile(personen)).toContain('Knoblauch, Champignons (Becky); Oliven (Schommi)');
+    expect(magNichtZeile([])).toBeNull();
+    const t = heuteText({ rezepte: [], bewertungen: [], gegessen: [], vorrat: [], personen, heute: '2026-12-16', planHeute: { fuer: 'Becky' } });
+    expect(t).toContain('Knoblauch, Champignons (Becky)');
+    expect(t).not.toContain('Oliven (Schommi)');
+  });
+});

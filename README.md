@@ -113,6 +113,8 @@ Es entsteht kein neues Rezept. Bild, Bewertungen und Log bleiben.
 3. Claude stellt eine abgestimmte Woche vor: abwechslungsreich, verderbliche Zutaten werden über mehrere Gerichte aufgebraucht, der Thermomix läuft nebenher, Cookidoo-Rezepte sind willkommen. Im Chat könnt ihr nachsteuern.
 4. Die ganze Antwort kopieren → „Antwort von Claude einfügen“. Neue Gerichte werden als Rezepte angelegt (Tag „von Claude“, mit Zutaten, Mengen und Schritten) und eingeplant.
 
+**Was mag wer nicht?** (Einstellungen): Pro Person antippen, was sie nicht isst (Knoblauch, Champignons …), oder eigene Zutaten eintragen. Liegt in der gemeinsamen Datenbank, gilt also auf allen Handys. Beim Würfeln fallen Rezepte weg, die jemand nicht mag, der an dem Abend mitisst („Nur …“: nur dessen Liste). Erkannt wird über Titel, Zutaten und Tags, Mehrzahl und Oberbegriffe zählen mit (Pilze → Champignons, Kohl → Brokkoli, Nüsse → Mandeln). In der Rezeptliste und im Wochenplan steht eine Marke „Becky mag nicht: Knoblauch“. Alle KI-Prompts nennen die Liste.
+
 Im Text stehen eure Rezepte mit Bewertungen und Notizen, das Log der letzten 30 Tage, der Vorrat, Küchengeräte und Gewohnheiten (beides in [`src/kueche.js`](src/kueche.js)) und wer an welchem Abend isst. Bei Fehlern im JSON sagt die App genau, was nicht passt, und übernimmt nichts.
 
 ---
@@ -124,6 +126,7 @@ Im Text stehen eure Rezepte mit Bewertungen und Notizen, das Log der letzten 30 
 - **Code wechseln** (z. B. wenn der Link in falsche Hände geraten ist): Im SQL Editor die zwei Zeilen am Ende von `schema.sql` unter „Code wechseln“ ausführen, dann den neuen Link verschicken und auf beiden Handys in den Einstellungen „Anderen Haushalts-Code eingeben“.
 - **„Nicht gespeichert: …“** nach dem Einrichten: Prüfen, ob `schema.sql` komplett durchgelaufen ist. Erscheint ein Hinweis auf CORS oder `x-haushalt`, bitte melden: Dann muss der Code-Header anders übergeben werden.
 - **Update Dezember 2026 (Personen, „Wer isst“):** Wer die Datenbank vorher angelegt hat, führt einmal [`supabase/update-2026-12-personen.sql`](supabase/update-2026-12-personen.sql) im SQL Editor aus. Für euer Projekt ist das schon erledigt.
+- **Update Dezember 2026 („Was mag wer nicht?“):** [`supabase/update-2026-12-mag-nicht.sql`](supabase/update-2026-12-mag-nicht.sql) einmal ausführen. Für euer Projekt ist das schon erledigt.
 - **Neue Version kommt nicht an:** App einmal ganz schließen und neu öffnen. Der Offline-Speicher lädt die Seite beim Start neu, sobald Netz da ist.
 
 ## Lokal entwickeln

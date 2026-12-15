@@ -112,13 +112,19 @@ create table if not exists public.nachrichten (
   gelesen_von text[] not null default '{}'
 );
 
+create table if not exists public.personen (
+  name text primary key check (char_length(name) between 1 and 60),
+  mag_nicht text[] not null default '{}',   -- z. B. {Knoblauch, Champignons}
+  geaendert_am timestamptz not null default now()
+);
+
 -- ─────────────────────────────────────────────────────────────
 -- 3) Zugriffsregeln: alles nur mit gültigem Haushalts-Code
 -- ─────────────────────────────────────────────────────────────
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos','nachrichten'] loop
+  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos','nachrichten','personen'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists haushalt_zugriff on public.%I', t);
     execute format(

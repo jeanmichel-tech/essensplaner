@@ -47,17 +47,74 @@ export function gesperrt(rezeptId, datum, gegessen, plan) {
     || plan.some((p) => p.rezept_id === rezeptId && p.datum !== datum && nah(p.datum));
 }
 
-/** fischOk: nur an Abenden, an denen jemand allein isst, der Fisch mag. */
-export function kandidaten({ rezepte, gegessen, plan, datum, ausser = [], fischOk = false }) {
-  return rezepte.filter((r) => !ausser.includes(r.id) && (fischOk || !istFisch(r)) && !gesperrt(r.id, datum, gegessen, plan));
+// ── „Mag ich nicht“ ─────────────────────────────────────────
+
+/** Wortstamm eines Eintrags: „Champignons“ → champignon, „Zwiebeln“ → zwiebel, „Tomaten“ → tomat. */
+export function magNichtStamm(was) {
+  let w = normName(was).replace(/\(.*?\)/g, '').trim();
+  for (const e of ['en', 'n', 's', 'e']) if (w.length > 4 && w.endsWith(e)) { w = w.slice(0, -e.length); break; }
+  return w;
+}
+
+function trifft(text, stamm) {
+  if (!stamm) return false;
+  // Olivenöl ist für Leute, die keine Oliven mögen, meist kein Problem
+  if (!stamm.includes('öl')) text = text.replaceAll('olivenöl', '');
+  if (stamm.length >= 4) return text.includes(stamm);
+  // kurze Wörter (z. B. „Ei“) nur als eigenes Wort, sonst trifft „ei“ auch Reis
+  return text.split(/[^a-zäöüß]+/).some((w) => w === stamm || (w.startsWith(stamm) && w.length <= stamm.length + 2));
+}
+
+/**
+ * Was an einem Abend nicht auf den Tisch soll: [{person, was}].
+ * @param personen Zeilen aus der Tabelle personen ({name, mag_nicht})
+ * @param fuer Name, wenn nur diese Person isst; sonst gelten alle
+ */
+export function abneigungen(personen = [], fuer = null) {
+  return personen
+    .filter((p) => !fuer || p.name === fuer)
+    .flatMap((p) => (p.mag_nicht ?? []).map((was) => ({ person: p.name, was })));
+}
+
+// Oberbegriffe: Wer keine Pilze mag, mag auch keine Champignons.
+const OBERBEGRIFFE = {
+  pilz: ['champignon', 'pfifferling', 'shiitake', 'kräuterseitling', 'austernpilz', 'steinpilz', 'enoki', 'morchel'],
+  kohl: ['brokkoli', 'blumenkohl', 'rosenkohl', 'wirsing', 'kohlrabi', 'grünkohl', 'pak choi', 'chinakohl', 'rotkohl', 'weißkohl', 'sauerkraut'],
+  nüss: ['walnuss', 'haselnuss', 'cashew', 'mandel', 'erdnuss', 'pistazie', 'pinienkern', 'pekannuss', 'macadamia'],
+  nuss: ['walnuss', 'haselnuss', 'cashew', 'mandel', 'erdnuss', 'pistazie', 'pinienkern', 'pekannuss', 'macadamia'],
+  scharf: ['chili', 'jalapeño', 'jalapeno', 'cayenne', 'sriracha', 'sambal', 'harissa', 'peperoncin'],
+};
+
+/** Welche Einträge ein Rezept trifft (Titel, Zutaten und Tags). */
+export function magNichtIn(rezept, eintraege = []) {
+  if (!eintraege.length) return [];
+  const texte = [normName(rezept.titel), ...(rezept.zutaten ?? []).map((z) => normName(z.name)), ...(rezept.tags ?? []).map(normName)];
+  return eintraege.filter((e) => {
+    const stamm = magNichtStamm(e.was);
+    const woerter = [stamm, ...(OBERBEGRIFFE[stamm] ?? [])];
+    return texte.some((t) => woerter.some((w) => trifft(t, w)));
+  });
+}
+
+/** Kurzer Hinweis für eine Marke: „Becky mag nicht: Knoblauch, Pilze“. */
+export function magNichtText(treffer) {
+  const nachPerson = new Map();
+  for (const t of treffer) nachPerson.set(t.person, [...new Set([...(nachPerson.get(t.person) ?? []), t.was])]);
+  return [...nachPerson].map(([wer, was]) => `${wer} mag nicht: ${was.join(', ')}`).join(' · ');
+}
+
+/** fischOk: nur an Abenden, an denen jemand allein isst, der Fisch mag. magNicht: abneigungen() für den Abend. */
+export function kandidaten({ rezepte, gegessen, plan, datum, ausser = [], fischOk = false, magNicht = [] }) {
+  return rezepte.filter((r) => !ausser.includes(r.id) && (fischOk || !istFisch(r))
+    && !magNichtIn(r, magNicht).length && !gesperrt(r.id, datum, gegessen, plan));
 }
 
 /**
  * Wählt ein Rezept zufällig, gewichtet nach Bewertung (Sterne²; unbewertet zählt wie 3 Sterne).
  * @returns Rezept oder null, wenn nichts passt
  */
-export function vorschlag({ rezepte, bewertungen, gegessen, plan, datum, ausser = [], fischOk = false, zufall = Math.random }) {
-  const k = kandidaten({ rezepte, gegessen, plan, datum, ausser, fischOk });
+export function vorschlag({ rezepte, bewertungen, gegessen, plan, datum, ausser = [], fischOk = false, magNicht = [], zufall = Math.random }) {
+  const k = kandidaten({ rezepte, gegessen, plan, datum, ausser, fischOk, magNicht });
   if (!k.length) return null;
   const gewichte = k.map((r) => (durchschnitt(bewertungen, r.id) ?? 3) ** 2);
   let x = zufall() * gewichte.reduce((a, b) => a + b, 0);
@@ -92,14 +149,15 @@ export function verderblich(rezept) {
  * Danach wandern Gerichte mit Verderblichem an den Anfang, solange die Regeln halten.
  * @param tage Daten der Abende, aufsteigend
  * @param fischOkVon (datum) => boolean
+ * @param magNichtVon (datum) => abneigungen() für den Abend
  * @returns [{datum, rezept_id}] für die Abende, für die etwas gefunden wurde
  */
-export function wocheWuerfeln({ rezepte, bewertungen, gegessen, plan, tage, fischOkVon = () => false, zufall = Math.random }) {
+export function wocheWuerfeln({ rezepte, bewertungen, gegessen, plan, tage, fischOkVon = () => false, magNichtVon = () => [], zufall = Math.random }) {
   const sortiert = [...tage].sort();
   const andere = plan.filter((p) => p.rezept_id && !sortiert.includes(p.datum));
   const gewaehlt = [];
   for (const datum of sortiert) {
-    const r = vorschlag({ rezepte, bewertungen, gegessen, plan: [...andere, ...gewaehlt], datum, fischOk: fischOkVon(datum), zufall });
+    const r = vorschlag({ rezepte, bewertungen, gegessen, plan: [...andere, ...gewaehlt], datum, fischOk: fischOkVon(datum), magNicht: magNichtVon(datum), zufall });
     if (r) gewaehlt.push({ datum, rezept_id: r.id });
   }
   // Umsortieren: frühester Abend bekommt das verderblichste Gericht, das dort erlaubt ist.
@@ -108,7 +166,7 @@ export function wocheWuerfeln({ rezepte, bewertungen, gegessen, plan, tage, fisc
   const tageMit = gewaehlt.map((g) => g.datum);
   const neu = [];
   for (const datum of tageMit) {
-    const i = offen.findIndex((r) => (fischOkVon(datum) || !istFisch(r)) && !gesperrt(r.id, datum, gegessen, andere));
+    const i = offen.findIndex((r) => (fischOkVon(datum) || !istFisch(r)) && !magNichtIn(r, magNichtVon(datum)).length && !gesperrt(r.id, datum, gegessen, andere));
     if (i < 0) return gewaehlt; // geht nicht sauber auf: Reihenfolge so lassen
     neu.push({ datum, rezept_id: offen[i].id });
     offen.splice(i, 1);

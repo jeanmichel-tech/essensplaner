@@ -205,7 +205,7 @@ function promptBlock(ctx) {
     const eins = wahl.anzahl === 1;
     if (eins && !wahl.wunsch.trim()) { toast('Schreib zuerst kurz, was du kochen möchtest.'); wunsch.focus(); return; }
     const text = eins
-      ? einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, heute: heute() })
+      ? einzelRezeptText({ wunsch: wahl.wunsch, mitKontext: wahl.kontext, rezepte: ctx.daten.rezepte, vorrat: ctx.daten.vorrat, personen: ctx.daten.personen, heute: heute() })
       : sammelText({ ...ctx.daten, anzahl: wahl.anzahl, wunsch: wahl.wunsch, fischName: ichFisch() ? ich() || null : null });
     anKiSchicken(meineKi(), text, { zeigen: (t) => ctx.navigiere('claude', { modus: 'anzeigen', text: t }) });
   }

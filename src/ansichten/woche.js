@@ -1,7 +1,7 @@
 import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl, meineKi } from '../ui.js';
 import { anKiSchicken, kiHinweis } from '../ki.js';
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
-import { durchschnitt, istFisch, vorschlag, wocheWuerfeln } from '../regeln.js';
+import { abneigungen, durchschnitt, istFisch, magNichtIn, magNichtText, vorschlag, wocheWuerfeln } from '../regeln.js';
 import { exportText } from '../claude.js';
 import { abendBild } from '../foto.js';
 
@@ -25,11 +25,14 @@ export default function woche(el, ctx) {
   const { daten } = ctx;
   const tage = wocheTage(ctx.zustand.woche);
   const rezeptVon = (id) => daten.rezepte.find((r) => r.id === id);
+  // Was an dem Abend nicht auf den Tisch soll (je nachdem, wer isst)
+  const magNichtVon = (d) => abneigungen(daten.personen, daten.wochenplan.find((p) => p.datum === d)?.fuer);
 
   function wuerfeln(datum, ausser = []) {
     const fischOk = !!daten.wochenplan.find((p) => p.datum === datum)?.fisch_ok;
     const r = vorschlag({
       fischOk,
+      magNicht: magNichtVon(datum),
       rezepte: daten.rezepte,
       bewertungen: daten.bewertungen,
       gegessen: daten.gegessen,
@@ -39,7 +42,7 @@ export default function woche(el, ctx) {
     });
     if (!r) {
       if (!daten.rezepte.length) toast('Noch keine Rezepte. Lege zuerst unter „Rezepte“ welche an.');
-      else toast(ausser.length ? 'Kein anderes Rezept passt gerade.' : `Kein Rezept passt: Alle sind ${fischOk ? '' : 'Fisch, '}schon geplant oder in den letzten 7 Tagen gegessen.`);
+      else toast(ausser.length ? 'Kein anderes Rezept passt gerade.' : `Kein Rezept passt: Alle sind ${fischOk ? '' : 'Fisch, '}${magNichtVon(datum).length ? 'haben etwas, das jemand nicht mag, ' : ''}schon geplant oder in den letzten 7 Tagen gegessen.`);
       return;
     }
     ctx.aendern('wochenplan', { datum, rezept_id: r.id });
@@ -64,8 +67,9 @@ export default function woche(el, ctx) {
       plan: daten.wochenplan.filter((p) => p.rezept_id),
       tage: ziel,
       fischOkVon,
+      magNichtVon,
     });
-    if (!neu.length) return toast('Kein Rezept passt: Alle sind Fisch, schon geplant oder in den letzten 7 Tagen gegessen.');
+    if (!neu.length) return toast('Kein Rezept passt: Alle sind Fisch, haben etwas, das jemand nicht mag, oder sind schon geplant oder in den letzten 7 Tagen gegessen.');
     ctx.aendern('wochenplan', neu);
     const fehlt = ziel.length - neu.length;
     toast(`${neu.length === 1 ? '1 Abend' : `${neu.length} Abende`} gewürfelt${fehlt ? `, für ${fehlt} passte nichts mehr` : ''}. Einen Abend frei? Beim Tag „Abend frei lassen“ wählen.`, 'ok');
@@ -155,6 +159,7 @@ export default function woche(el, ctx) {
               (rezept.geraete ?? []).slice(0, 2).map((g) => h('span', {}, g)),
               schnitt != null ? h('span', { class: 'sterne', 'aria-label': `${schnitt} von 5 Sternen` }, sterne(schnitt)) : null,
               istFisch(rezept) ? h('span', { class: `marke marke-fisch${plan.fisch_ok ? '' : ' warnung'}` }, plan.fisch_ok ? 'Fisch' : 'Fisch, isst nicht jeder!') : null,
+              (() => { const t = magNichtIn(rezept, magNichtVon(datum)); return t.length ? h('span', { class: 'marke marke-fisch warnung' }, magNichtText(t)) : null; })(),
             ))
           : h('p', { class: 'abend-leer' }, held ? 'Noch nichts geplant' : 'Frei'),
         held && rezept && !gegessen

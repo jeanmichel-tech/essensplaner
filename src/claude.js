@@ -1,7 +1,7 @@
 // Austausch mit Claude per Zwischenablage: Text erzeugen und Plan (JSON) einlesen.
 import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './datum.js';
 import { normName, zahlText, zeileZuZutat } from './einkauf.js';
-import { durchschnitt, istFisch } from './regeln.js';
+import { abneigungen, durchschnitt, istFisch } from './regeln.js';
 import { KUECHEN } from './ordnung.js';
 import { grundvorrat, reste } from './vorrat.js';
 import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
@@ -52,11 +52,19 @@ function rezeptZeile(r, bewertungen) {
   ].join(' | ');
 }
 
+/** Zeile „Bitte nicht verwenden …“ aus den Abneigungen, oder null. */
+export function magNichtZeile(personen = [], fuer = null) {
+  const nachPerson = new Map();
+  for (const { person, was } of abneigungen(personen, fuer)) nachPerson.set(person, [...(nachPerson.get(person) ?? []), was]);
+  if (!nachPerson.size) return null;
+  return `- Bitte nicht verwenden, das mag jemand nicht: ${[...nachPerson].map(([p, w]) => `${w.join(', ')} (${p})`).join('; ')}. Auch nicht versteckt, z. B. als Pulver oder in der Soße.`;
+}
+
 /**
  * Text, mit dem Claude neue Rezepte für unsere Sammlung erstellt (ohne Wochenplan).
  * @param fischName Name der Person auf diesem Handy, wenn sie Fisch isst
  */
-export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fischName = null }) {
+export function sammelText({ rezepte, bewertungen, personen = [], anzahl = 8, wunsch = '', fischName = null }) {
   const z = [];
   z.push(`Hallo, wir bauen uns eine Rezeptsammlung für unser Abendessen auf. Bitte erstelle uns ${anzahl} neue Rezepte, die es bei uns noch nicht gibt. Wir sind ${HAUSHALT_PERSONEN} Personen.`);
   z.push('');
@@ -66,6 +74,7 @@ export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fisc
   z.push(fischName
     ? `- Einer von uns isst nichts aus dem Meer. Ich (${fischName}) esse Fisch: Höchstens 1–2 Fisch-Rezepte für Abende, an denen ich allein esse, mit Tag „Fisch“. Alle anderen ohne Fisch und Meeresfrüchte.`
     : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  if (magNichtZeile(personen)) z.push(magNichtZeile(personen));
   if (rezepte.length) z.push('- Orientier dich an dem, was wir gut bewertet haben und was in den Notizen steht. Keine Rezepte, die es unten schon gibt.');
   if (wunsch.trim()) z.push(`- Unsere Wünsche: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   z.push('');
@@ -91,7 +100,7 @@ export function sammelText({ rezepte, bewertungen, anzahl = 8, wunsch = '', fisc
  * Teil A: feste Vorlage und Schreibregeln. Teil B: der Wunsch.
  * Teil C (nur mit mitKontext): Vorrat und Namen der vorhandenen Rezepte, sonst nichts aus der App.
  */
-export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vorrat = [], heute }) {
+export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vorrat = [], personen = [], heute }) {
   const z = [];
   z.push(`Du hilfst bei einem Rezept für eine Abendessen-App. Schreibe zuerst kurz einen Vorschlag mit Titel, Dauer, Geräten, Zutatenüberblick und dem Anteil des Thermomix. Stelle höchstens zwei kurze Rückfragen, zum Beispiel zu Belag oder Schärfe. Erst wenn ich den Vorschlag bestätigt habe, gib das Rezept als JSON in einem Codeblock aus. Mengen für ${HAUSHALT_PERSONEN} Personen, jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück). Jeder Schritt beginnt mit einer Überschrift und Zeit, zum Beispiel „Teig kneten (ca. 5 Min.): …“. Geräte nur aus ${GERAETE.join(', ')}. Der erste Tag-Eintrag ist eine Küche (${KUECHE_TAGS.join(', ')}). Kein Fisch und keine Meeresfrüchte. Bild und Quelle weglassen, außer ich nenne sie.`);
   z.push('');
@@ -108,6 +117,7 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
     quelle: 'optional', bild: 'optional', zutaten: [{ menge: '200 g', name: 'Spaghetti' }], schritte: ['Überschrift (ca. 10 Min.): Text'],
   }] }));
   z.push('');
+  if (magNichtZeile(personen)) z.push(magNichtZeile(personen).slice(2));
   z.push(`Mein Wunsch: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   if (mitKontext) {
     const rest = reste(vorrat, heute).map((r) => r.zutat);
@@ -127,7 +137,7 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
  * bis eins passt. Erst dann kommt das JSON für die App.
  * @param planHeute Eintrag im Wochenplan für heute (wer isst, Fisch erlaubt?)
  */
-export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan = [], heute, wunsch = '', planHeute = null }) {
+export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan = [], personen: wer = [], heute, wunsch = '', planHeute = null }) {
   const z = [];
   const allein = planHeute?.fuer;
   const personen = allein ? 1 : HAUSHALT_PERSONEN;
@@ -160,6 +170,7 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   z.push(`- Grundvorrat haben wir da (Zwiebeln, Knoblauch, Gewürze, Öl, Reis, Nudeln, Mehl, Butter, Eier …)${leer.length ? `, gerade leer: ${leer.join(', ')}` : ''}.`);
   z.push('- Möglichst wenig zusätzlich einkaufen. Alltagstauglich, eher 20 bis 45 Minuten.');
   z.push(fischOk ? '- Fisch und Meeresfrüchte sind heute erlaubt.' : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  if (magNichtZeile(wer, allein)) z.push(magNichtZeile(wer, allein));
   if (kuerzlich.length) z.push(`- Nichts, was wir gerade erst hatten oder diese Woche geplant ist: ${kuerzlich.join(', ')}.`);
   if (lieblinge.length) z.push(`- Das mögen wir besonders, als Hinweis auf unseren Geschmack: ${lieblinge.join(', ')}.`);
   if (wunsch.trim()) z.push(`- Worauf ich heute Lust habe: ${wunsch.trim().replace(/\s+/g, ' ')}`);
@@ -204,7 +215,7 @@ const BEISPIEL_NEU = {
   schritte: ['Soße im Thermomix (ca. 10 Min.): Zwiebel 3 Sek./Stufe 5 zerkleinern, …', 'Gnocchi braten (ca. 8 Min.): …'],
 };
 
-export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan, wochenTage, heute, modus = 'neu', wunsch = '' }) {
+export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan, personen = [], wochenTage, heute, modus = 'neu', wunsch = '' }) {
   const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
   const planVon = (d) => wochenplan.find((p) => p.datum === d);
   const fischTage = wochenTage.filter((d) => planVon(d)?.fisch_ok);
@@ -218,6 +229,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push(fischTage.length
     ? '- Fisch und Meeresfrüchte nur an Abenden, bei denen unten „Fisch erlaubt“ steht. Sonst nichts aus dem Meer, auch keine Fischsoße als Hauptzutat.'
     : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  if (magNichtZeile(personen)) z.push(`${magNichtZeile(personen)} Isst an einem Abend nur eine Person, gilt nur ihre Liste.`);
   z.push('- Die Woche soll aufeinander abgestimmt sein: abwechslungsreich, aber so, dass wir beim Einkaufen alles verbrauchen. Verderbliches (frische Kräuter, Sahne, Joghurt, Feta, Salat, offenes Gemüse, Hackfleisch) in mehreren Gerichten derselben Woche aufbrauchen und auf übliche Packungsgrößen achten.');
   z.push('- Gerichte mit schnell verderblichen Zutaten an den Anfang der Woche, Haltbares (Nudeln, Reis, Dosen, Tiefkühl) eher ans Ende.');
   z.push('- Kein Gericht, das wir in den letzten 7 Tagen gegessen haben.');

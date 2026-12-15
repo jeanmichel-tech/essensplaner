@@ -16,6 +16,7 @@ export const TABELLEN = {
   wochenplan: ['datum'],
   einkauf_abgehakt: ['woche', 'zutat'],
   nachrichten: ['id'],
+  personen: ['name'],
 };
 
 export const daten = Object.fromEntries(Object.keys(TABELLEN).map((t) => [t, []]));
