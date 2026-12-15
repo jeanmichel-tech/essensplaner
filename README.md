@@ -91,6 +91,11 @@ Beim ersten Start fragt die App einmal pro Handy „Wer bist du?“ und ob du Fi
 2. „Prompt erzeugen“ → in der Claude-App einfügen. Claude stellt kurz vor und gibt dann das JSON aus. Ändern geht im Chat.
 3. Ganze Antwort kopieren → „Antwort einfügen“ → „Ansehen und auswählen“ → abhaken, was ihr behalten wollt → anlegen.
 
+**Was koche ich heute?** (Tab „Rezepte“, unter „Neues Rezept“):
+1. Optional eintippen, worauf du Lust hast. „Vorschlag-Prompt kopieren“ → in Claude, ChatGPT oder eine andere KI einfügen.
+2. Die KI schlägt drei neue Gerichte vor, die eure Reste verbrauchen, und meidet, was ihr gerade hattet. Sag ihr, was dir gefällt oder nicht, bis eins passt.
+3. Mit „das nehmen wir“ gibt sie das JSON aus → „Antwort einfügen“ → „Anlegen und heute kochen“. Das Rezept steht dann heute im Wochenplan.
+
 **Mit Claude planen** (unten auf „Woche“):
 1. Wählen, wie viel Neues ihr wollt („Vor allem Neues“, „Mischung“, „Nur unsere“), optional Wünsche eintippen.
 2. „Text für Claude kopieren“ → in der Claude-App auf dem Handy in einen neuen Chat einfügen.

@@ -115,6 +115,69 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
   return z.join('\n');
 }
 
+/**
+ * Prompt „Was koche ich heute?“: für jede KI (Claude, ChatGPT …).
+ * Schlägt neue Gerichte vor, verbraucht zuerst die Reste, und wird so lange verfeinert,
+ * bis eins passt. Erst dann kommt das JSON für die App.
+ * @param planHeute Eintrag im Wochenplan für heute (wer isst, Fisch erlaubt?)
+ */
+export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan = [], heute, wunsch = '', planHeute = null }) {
+  const z = [];
+  const allein = planHeute?.fuer;
+  const personen = allein ? 1 : HAUSHALT_PERSONEN;
+  const fischOk = !!planHeute?.fisch_ok;
+  const rest = reste(vorrat, heute);
+  const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+  const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
+  const kuerzlich = [...new Set([
+    ...gegessen.filter((g) => { const d = tageZwischen(g.datum, heute); return d >= 0 && d < 7; }).map((g) => titel.get(g.rezept_id)),
+    ...wochenplan.filter((p) => p.rezept_id && Math.abs(tageZwischen(p.datum, heute)) < 7).map((p) => titel.get(p.rezept_id)),
+  ].filter(Boolean))];
+  const lieblinge = rezepte
+    .map((r) => ({ r, s: durchschnitt(bewertungen, r.id) }))
+    .filter((x) => x.s != null && x.s >= 4)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 8)
+    .map((x) => x.r.titel);
+
+  z.push(`Hallo, hilf mir bitte, ein Abendessen für heute (${wochentagName(heute)}, ${kurzDatum(heute)}) zu finden. Es essen ${allein ? `nur ich (${allein})` : `${HAUSHALT_PERSONEN} Personen`}.`);
+  z.push('');
+  z.push('So gehen wir vor:');
+  z.push('1. Schlag mir 3 verschiedene Gerichte vor, die es in unserer Sammlung noch nicht gibt (Liste unten). Pro Gericht: Name, ein Satz dazu, Dauer, Geräte, welche Reste es verbraucht, was ich noch kaufen müsste und was der Thermomix übernehmen kann.');
+  z.push('2. Ich sage dir, was mir gefällt und was nicht. Dann schlägst du neue vor oder passt eins an, so lange, bis ich eins auswähle.');
+  z.push(`3. Erst wenn ich sage „das nehmen wir“, gibst du genau dieses eine Rezept als JSON in einem Codeblock aus (Format unten). Mengen für ${personen} ${personen === 1 ? 'Person' : 'Personen'}.`);
+  z.push('');
+  z.push('Was mir wichtig ist:');
+  z.push(rest.length
+    ? `- Zuerst die Reste verbrauchen, die weg müssen: ${rest.map((r) => r.zutat).join(', ')}. Mindestens ein Vorschlag soll möglichst viele davon nutzen.`
+    : '- Gerade sind keine Reste da. Lieber Gerichte mit wenigen frischen Zutaten, damit nichts übrig bleibt.');
+  z.push(`- Grundvorrat haben wir da (Zwiebeln, Knoblauch, Gewürze, Öl, Reis, Nudeln, Mehl, Butter, Eier …)${leer.length ? `, gerade leer: ${leer.join(', ')}` : ''}.`);
+  z.push('- Möglichst wenig zusätzlich einkaufen. Alltagstauglich, eher 20 bis 45 Minuten.');
+  z.push(fischOk ? '- Fisch und Meeresfrüchte sind heute erlaubt.' : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
+  if (kuerzlich.length) z.push(`- Nichts, was wir gerade erst hatten oder diese Woche geplant ist: ${kuerzlich.join(', ')}.`);
+  if (lieblinge.length) z.push(`- Das mögen wir besonders, als Hinweis auf unseren Geschmack: ${lieblinge.join(', ')}.`);
+  if (wunsch.trim()) z.push(`- Worauf ich heute Lust habe: ${wunsch.trim().replace(/\s+/g, ' ')}`);
+  z.push('');
+  z.push(`Unsere Küche: ${GERAETE.join(', ')}.`);
+  for (const g of GEWOHNHEITEN) z.push(`- ${g}`);
+  z.push('');
+  z.push('Regeln für das JSON (die App prüft sie und lehnt das Rezept sonst ab):');
+  z.push(`- "geraete" nur aus: ${GERAETE.join(', ')}.`);
+  z.push(`- Der erste Eintrag in "tags" ist genau eine dieser Küchen: ${KUECHE_TAGS.join(', ')}. Danach gern weitere Tags wie schnell oder vegetarisch.`);
+  z.push('- Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück).');
+  z.push('- Jeder Schritt beginnt mit einer Überschrift und Zeit, z. B. „Gemüse anbraten (ca. 8 Min.): …“. Zeiten als „12 Min.“, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.');
+  z.push('- "bild" und "quelle" weglassen.');
+  z.push('');
+  z.push('Format:');
+  z.push(JSON.stringify({ neue_rezepte: [{
+    titel: '...', portionen: personen, dauer_min: 25, geraete: ['Pfanne'], tags: ['italienisch', 'schnell'],
+    zutaten: [{ menge: '200 g', name: 'Spaghetti' }], schritte: ['Überschrift (ca. 10 Min.): Text'],
+  }] }));
+  z.push('');
+  z.push(`Diese Rezepte haben wir schon (bitte nichts davon vorschlagen): ${rezepte.length ? [...rezepte].map((r) => r.titel).sort((a, b) => a.localeCompare(b, 'de')).join(', ') : '–'}`);
+  return z.join('\n');
+}
+
 /** Wie viel Neues Claude vorschlagen soll */
 export const MODI = {
   neu: 'Vor allem neue Gerichte: mindestens 4 Abende mit neuen Rezepten, die übrigen gern mit gut bewerteten aus unserer Liste.',

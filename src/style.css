@@ -1030,3 +1030,35 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .claude-klein { font-size: 15px; }
 .claude-block p.claude-klein { color: #d4f3f1; }
 [hidden] { display: none !important; }
+
+/* Was koche ich heute? */
+.heute-karte {
+  margin: 0 0 18px;
+  border: 2px solid var(--mango);
+  border-radius: var(--rund-karte);
+  background: #fff8ea;
+  box-shadow: 0 4px 0 #f3d394;
+}
+.heute-karte > summary {
+  display: grid;
+  gap: 2px;
+  padding: 16px 52px 16px 18px;
+  position: relative;
+  cursor: pointer;
+  list-style: none;
+}
+.heute-karte > summary::-webkit-details-marker { display: none; }
+.heute-karte > summary::after {
+  content: '+';
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--titel);
+  font-size: 30px;
+  color: var(--mango-text);
+}
+.heute-karte[open] > summary::after { content: '–'; }
+.heute-karte-titel { font-family: var(--titel); font-size: 22px; font-weight: 600; color: var(--tinte); }
+.heute-karte-sub { color: var(--mango-text); font-size: 15px; font-weight: 650; }
+.heute-karte-inhalt { padding: 0 18px 18px; }

@@ -5,6 +5,8 @@ import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { durchschnitt, istFisch } from '../regeln.js';
 import { nachKueche } from '../ordnung.js';
 import { fotoBereich, vorschau } from '../foto.js';
+import { heuteText } from '../claude.js';
+import { reste } from '../vorrat.js';
 import { heute, kurzDatum, tageZwischen, wochentagName } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
 
@@ -119,8 +121,10 @@ export function rezeptListe(el, ctx) {
         h('span', {}, 'Mit Claude oder selbst eintragen'),
       ),
     );
+  const heuteBlock = fuerDatum ? null : heuteVorschlag(ctx);
   el.append(
     kopf,
+    heuteBlock,
     h('div', { class: 'suche-leiste' }, h('input', {
       type: 'search',
       class: 'eingabe',
@@ -133,6 +137,50 @@ export function rezeptListe(el, ctx) {
     bereich,
   );
   zeichne();
+}
+
+/**
+ * „Was koche ich heute?“: Prompt für eine KI (Claude, ChatGPT …), die neue Gerichte vorschlägt,
+ * zuerst die Reste verbraucht und nachfragt, bis eins passt. Das JSON landet direkt im heutigen Abend.
+ */
+function heuteVorschlag(ctx) {
+  const { daten } = ctx;
+  const tag = heute();
+  const wahl = (ctx.zustand.ui.heuteVorschlag ??= { wunsch: '' });
+  const restNamen = reste(daten.vorrat, tag).map((r) => r.zutat);
+
+  async function kopieren() {
+    const text = heuteText({ ...daten, heute: tag, wunsch: wahl.wunsch, planHeute: daten.wochenplan.find((p) => p.datum === tag) });
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
+      await navigator.clipboard.writeText(text);
+      toast('Kopiert. In Claude oder ChatGPT einfügen, so lange hin und her, bis es passt. Dann das JSON unter „Antwort einfügen“.', 'ok');
+    } catch {
+      ctx.navigiere('claude', { modus: 'anzeigen', text });
+    }
+  }
+
+  return h('details', { class: 'heute-karte', open: !!ctx.zustand.ui.heuteOffen, ontoggle: (e) => { ctx.zustand.ui.heuteOffen = e.currentTarget.open; } },
+    h('summary', {},
+      h('span', { class: 'heute-karte-titel' }, 'Was koche ich heute?'),
+      h('span', { class: 'heute-karte-sub' }, restNamen.length ? `Neue Ideen, die eure Reste verbrauchen: ${restNamen.join(', ')}` : 'Neue Ideen von der KI, passend zu dem, was da ist'),
+    ),
+    h('div', { class: 'heute-karte-inhalt' },
+      h('p', { class: 'hinweis' }, 'Der Text geht an Claude, ChatGPT oder eine andere KI. Sie schlägt drei neue Gerichte vor. Du sagst, was dir gefällt und was nicht, bis eins passt. Das Rezept fügst du hier ein, dann steht es gleich heute im Wochenplan.'),
+      h('label', { class: 'feld' },
+        h('span', {}, 'Worauf hast du Lust? (optional)'),
+        h('textarea', {
+          class: 'textfeld', rows: 2, value: wahl.wunsch,
+          placeholder: 'z. B. was Warmes, schnell, gern mit Nudeln',
+          oninput: (e) => { wahl.wunsch = e.target.value; },
+        }),
+      ),
+      h('div', { class: 'knopf-stapel' },
+        knopf('Vorschlag-Prompt kopieren', kopieren, 'primaer'),
+        knopf('Antwort einfügen', () => ctx.navigiere('claude', { modus: 'rezepte', fuerHeute: true }), 'zweit'),
+      ),
+    ),
+  );
 }
 
 // ── Detail ─────────────────────────────────────────────────

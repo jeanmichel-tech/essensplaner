@@ -541,3 +541,35 @@ describe('Einkaufsliste über alle Wochen', () => {
     expect(mit.offen.some((e) => e.name === 'Knoblauch')).toBe(false); // nicht doppelt
   });
 });
+
+import { heuteText } from '../src/claude.js';
+
+describe('Prompt: Was koche ich heute?', () => {
+  const rezepte = [r('a', 'Pasta', { zutaten: [{ menge: '1', name: 'Zwiebel' }] }), r('b', 'Curry')];
+  const basis = {
+    rezepte,
+    bewertungen: [{ rezept_id: 'a', person: 'Sam', sterne: 5 }],
+    gegessen: [{ datum: '2026-12-13', rezept_id: 'b' }],
+    vorrat: [{ zutat: 'Sahne', status: 'da', seit: '2026-12-14' }, { zutat: 'Zwiebeln', status: 'leer', seit: '2026-12-14' }],
+    wochenplan: [],
+    heute: '2026-12-15',
+  };
+  it('verbraucht Reste, meidet Kürzliches, iteriert bis zur Auswahl', () => {
+    const t = heuteText(basis);
+    expect(t).toContain('Dienstag, 15.12.');
+    expect(t).toContain('Zuerst die Reste verbrauchen, die weg müssen: Sahne');
+    expect(t).toContain('gerade leer: Zwiebeln');
+    expect(t).toContain('gerade erst hatten oder diese Woche geplant ist: Curry');
+    expect(t).toContain('besonders, als Hinweis auf unseren Geschmack: Pasta');
+    expect(t).toContain('so lange, bis ich eins auswähle');
+    expect(t).toContain('Kein Fisch');
+    expect(t).toContain('"neue_rezepte"');
+  });
+  it('rechnet für eine Person und erlaubt Fisch, wenn der Abend es sagt', () => {
+    const t = heuteText({ ...basis, wunsch: 'was  Warmes', planHeute: { datum: '2026-12-15', fuer: 'Sam', fisch_ok: true } });
+    expect(t).toContain('nur ich (Sam)');
+    expect(t).toContain('Mengen für 1 Person');
+    expect(t).toContain('Fisch und Meeresfrüchte sind heute erlaubt');
+    expect(t).toContain('Worauf ich heute Lust habe: was Warmes');
+  });
+});

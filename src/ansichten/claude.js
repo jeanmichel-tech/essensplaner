@@ -11,7 +11,7 @@ function timerText(r) {
 }
 
 export default function claude(el, ctx) {
-  const { modus, text } = ctx.zustand.param ?? {};
+  const { modus, text, fuerHeute } = ctx.zustand.param ?? {};
 
   if (modus === 'anzeigen') {
     const feld = h('textarea', { class: 'textfeld gross', readonly: true, rows: 14, value: text });
@@ -49,11 +49,18 @@ export default function claude(el, ctx) {
       if (!rows.length) return toast('Bitte mindestens ein Rezept auswählen.');
       await ctx.aendern('rezepte', [...rows, ...(e.bilder ?? []).map((b) => ({ id: b.id, bild: b.bild }))]);
       toast(`${rows.length === 1 ? '1 Rezept' : `${rows.length} Rezepte`} angelegt (Tag „von Claude“).`, 'ok');
+      // Aus „Was koche ich heute?“: das eine Rezept gleich für heute einplanen
+      if (fuerHeute && rows.length === 1) {
+        const vorher = ctx.daten.wochenplan.find((p) => p.datum === heute() && p.rezept_id);
+        const alt = vorher && ctx.daten.rezepte.find((r) => r.id === vorher.rezept_id);
+        await ctx.aendern('wochenplan', { datum: heute(), rezept_id: rows[0].id });
+        toast(`${rows[0].titel} steht heute im Wochenplan${alt ? ` (statt ${alt.titel})` : ''}.`, 'ok');
+      }
       // Ein einzelnes Rezept gleich öffnen
       if (rows.length === 1) ctx.navigiere('rezept', rows[0].id, { ersetzen: true });
       else ctx.navigiere('rezepte', null, { ersetzen: true });
     }, 'primaer');
-    const beschrifte = () => { anlegen.textContent = gewaehlt.size === 1 ? '1 Rezept anlegen' : `${gewaehlt.size} Rezepte anlegen`; };
+    const beschrifte = () => { anlegen.textContent = gewaehlt.size === 1 ? (fuerHeute ? 'Anlegen und heute kochen' : '1 Rezept anlegen') : `${gewaehlt.size} Rezepte anlegen`; };
     beschrifte();
     auswahlBox.replaceChildren(...[
       h('h2', {}, 'Welche wollt ihr behalten?'),
