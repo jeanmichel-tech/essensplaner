@@ -140,7 +140,10 @@ export function grundvorrat(vorrat, rezepte) {
  * @returns [{key, name, rezept, datum}]
  */
 export function vielleichtUebrig({ vorrat, rezepte, wochenplan, einkaufAbgehakt, gegessen = [], heute }) {
-  const gekauft = new Set(einkaufAbgehakt.map((a) => a.zutat));
+  // Häkchen gelten pro Abend (früher pro Woche, dann steht der Montag der Woche drin)
+  const gekauft = new Set(einkaufAbgehakt.map((a) => `${a.woche}|${a.zutat}`));
+  const montag = (d) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+  const istGekauft = (datum, key) => gekauft.has(`${datum}|${key}`) || gekauft.has(`${montag(datum)}|${key}`);
   const fragen = new Map();
   const abende = wochenplan
     .filter((p) => p.rezept_id && tageZwischen(p.datum, heute) <= RESTE_TAGE)
@@ -151,7 +154,7 @@ export function vielleichtUebrig({ vorrat, rezepte, wochenplan, einkaufAbgehakt,
     const r = rezepte.find((x) => x.id === p.rezept_id);
     for (const z of r?.zutaten ?? []) {
       const key = normName(z.name);
-      if (!key || fragen.has(key) || !gekauft.has(key) || nichtKaufen(z.name) || istGrund(z.name, vorrat)) continue;
+      if (!key || fragen.has(key) || !istGekauft(p.datum, key) || nichtKaufen(z.name) || istGrund(z.name, vorrat)) continue;
       const zeile = vorrat.find((v) => normName(v.zutat) === key);
       if (zeile?.seit && zeile.seit >= p.datum) continue; // schon beantwortet
       fragen.set(key, { key, name: z.name.trim(), rezept: r.titel, datum: p.datum });

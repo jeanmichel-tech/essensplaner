@@ -97,44 +97,103 @@ export const setzeIch = (name) => localStorage.setItem('abendessen_ich', name.tr
 export const ichFisch = () => localStorage.getItem('abendessen_fisch') === 'ja';
 export const setzeIchFisch = (ja) => localStorage.setItem('abendessen_fisch', ja ? 'ja' : 'nein');
 
+// Alle Personen, die auf diesem Handy angelegt sind: [{name, fisch}]. Eine davon ist aktiv (ich()).
+const PERSONEN = 'abendessen_personen';
+export function personen() {
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(PERSONEN) || '[]'); } catch { liste = []; }
+  if (!Array.isArray(liste)) liste = [];
+  liste = liste.filter((p) => p && typeof p.name === 'string' && p.name.trim());
+  // Bisher gab es nur eine Person: die übernehmen
+  if (ich() && !liste.some((p) => p.name === ich())) liste.unshift({ name: ich(), fisch: ichFisch() });
+  return liste;
+}
+const speicherePersonen = (liste) => localStorage.setItem(PERSONEN, JSON.stringify(liste));
+
+/** Macht eine Person auf diesem Handy aktiv. */
+export function aktiviere(name) {
+  const p = personen().find((x) => x.name === name);
+  setzeIch(name);
+  setzeIchFisch(!!p?.fisch);
+}
+
 /**
- * Auswahl „Wer bist du?“ mit Namen und Fisch-Vorliebe.
- * @param bekannte Namen, die schon vorkommen (z. B. aus Bewertungen)
- * @param fertig wird nach dem Speichern aufgerufen
+ * „Wer benutzt dieses Handy?“: alle angelegten Personen als Knöpfe, antippen macht sie aktiv.
+ * Darunter Fisch-Vorliebe der aktiven Person und „Person hinzufügen“.
+ * @param bekannte Namen, die schon in den Daten vorkommen (z. B. Bewertungen)
+ * @param fertig nach jeder Änderung
  */
 export function personWahl(bekannte, fertig) {
-  let name = ich();
-  let fisch = ichFisch();
-  const feld = h('input', {
-    class: 'eingabe', value: name, placeholder: 'Dein Vorname', autocomplete: 'given-name', 'aria-label': 'Dein Vorname',
-    oninput: (e) => { name = e.target.value; markiere(); },
-  });
-  const namen = [...new Set(bekannte.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-  const namenKnoepfe = namen.map((n) => h('button', {
-    type: 'button', class: 'chip', onclick: () => { name = n; feld.value = n; markiere(); },
-  }, n));
-  const fischKnoepfe = [
-    [true, 'Ich esse Fisch und Meeresfrüchte'],
-    [false, 'Nichts aus dem Meer für mich'],
-  ].map(([wert, text]) => h('button', {
-    type: 'button', class: 'segment-knopf wahl', onclick: () => { fisch = wert; markiere(); },
-  }, text));
-  function markiere() {
-    namenKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(namen[i] === name.trim())));
-    fischKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String((i === 0) === fisch)));
-  }
-  markiere();
-  return h('div', { class: 'person-wahl' },
-    namen.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Bekannte Namen' }, namenKnoepfe) : null,
-    feld,
-    h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Fisch und Meeresfrüchte' }, fischKnoepfe),
-    knopf('Speichern', () => {
-      if (!name.trim()) return toast('Bitte einen Namen eingeben.');
-      setzeIch(name);
-      setzeIchFisch(fisch);
-      toast(`Hallo ${name.trim()}! Gespeichert für dieses Handy.`, 'ok');
+  const liste = personen();
+  const weg = JSON.parse(localStorage.getItem('abendessen_personen_weg') || '[]');
+  for (const n of new Set(bekannte.filter(Boolean))) if (!weg.includes(n) && !liste.some((p) => p.name === n)) liste.push({ name: n, fisch: false });
+  const aktiv = ich();
+  const aktivePerson = liste.find((p) => p.name === aktiv);
+
+  const knoepfe = liste.map((p) => h('button', {
+    type: 'button', class: 'chip person-chip', 'aria-pressed': String(p.name === aktiv),
+    onclick: () => {
+      speicherePersonen(liste);
+      aktiviere(p.name);
+      toast(`Auf diesem Handy ist jetzt ${p.name} aktiv.`, 'ok');
       fertig?.();
-    }, 'primaer'),
+    },
+  }, p.name));
+
+  const fischKnoepfe = aktivePerson ? [
+    [true, 'Isst Fisch und Meeresfrüchte'],
+    [false, 'Nichts aus dem Meer'],
+  ].map(([wert, text]) => h('button', {
+    type: 'button', class: 'segment-knopf wahl', 'aria-pressed': String(!!aktivePerson.fisch === wert),
+    onclick: () => {
+      aktivePerson.fisch = wert;
+      speicherePersonen(liste);
+      setzeIchFisch(wert);
+      fertig?.();
+    },
+  }, text)) : [];
+
+  let neuName = '';
+  let neuFisch = false;
+  const feld = h('input', {
+    class: 'eingabe', placeholder: liste.length ? 'Weitere Person, z. B. Becky' : 'Dein Vorname', autocomplete: 'off', 'aria-label': 'Name der neuen Person',
+    oninput: (e) => { neuName = e.target.value; },
+  });
+  const neuFischKnoepfe = [[true, 'Isst Fisch'], [false, 'Kein Fisch']].map(([wert, text]) => h('button', {
+    type: 'button', class: 'segment-knopf wahl', 'aria-pressed': String(neuFisch === wert),
+    onclick: () => { neuFisch = wert; neuFischKnoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String((i === 0) === wert))); },
+  }, text));
+
+  function hinzufuegen() {
+    const name = neuName.trim();
+    if (!name) { toast('Bitte einen Namen eingeben.'); feld.focus(); return; }
+    const da = liste.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (da) da.fisch = neuFisch; else liste.push({ name, fisch: neuFisch });
+    localStorage.setItem('abendessen_personen_weg', JSON.stringify(weg.filter((n) => n.toLowerCase() !== name.toLowerCase())));
+    speicherePersonen(liste);
+    if (!aktiv) aktiviere(da?.name ?? name);
+    toast(aktiv ? `${name} angelegt. Antippen, um ${name} auf diesem Handy aktiv zu machen.` : `Hallo ${name}! Gespeichert für dieses Handy.`, 'ok');
+    fertig?.();
+  }
+
+  return h('div', { class: 'person-wahl' },
+    liste.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Wer benutzt dieses Handy' }, knoepfe) : null,
+    aktivePerson ? h('span', { class: 'person-fisch-titel' }, `${aktivePerson.name} und Fisch:`) : null,
+    aktivePerson ? h('div', { class: 'segment zwei', role: 'group', 'aria-label': `Fisch für ${aktivePerson.name}` }, fischKnoepfe) : null,
+    liste.length && !aktivePerson ? h('p', { class: 'hinweis' }, 'Tippe auf deinen Namen.') : null,
+    h('details', { class: 'person-neu', open: !liste.length },
+      h('summary', {}, liste.length ? 'Person hinzufügen' : 'Wer bist du?'),
+      feld,
+      h('div', { class: 'segment zwei', role: 'group', 'aria-label': 'Fisch für die neue Person' }, neuFischKnoepfe),
+      knopf(liste.length ? 'Hinzufügen' : 'Speichern', hinzufuegen, 'primaer'),
+    ),
+    aktivePerson && liste.length > 1 ? knopf(`${aktivePerson.name} von diesem Handy entfernen`, () => {
+      if (!confirm(`${aktivePerson.name} aus der Liste auf diesem Handy entfernen? Bewertungen bleiben erhalten.`)) return;
+      speicherePersonen(liste.filter((p) => p !== aktivePerson));
+      localStorage.setItem('abendessen_personen_weg', JSON.stringify([...weg, aktivePerson.name]));
+      localStorage.removeItem('abendessen_ich');
+      fertig?.();
+    }, 'leise') : null,
   );
 }
 

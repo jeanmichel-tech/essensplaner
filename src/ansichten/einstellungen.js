@@ -8,7 +8,7 @@ export default function einstellungen(el, ctx) {
     h('h1', {}, 'Einstellungen'),
     h('section', { class: 'abschnitt' },
       h('h2', {}, 'Wer benutzt dieses Handy?'),
-      h('p', { class: 'hinweis' }, 'Der Name steht an deinen Bewertungen. Wenn du an einem Abend allein isst, bekommst du Fisch nur vorgeschlagen, wenn du ihn magst.'),
+      h('p', { class: 'hinweis' }, 'Tippe auf den Namen, der dieses Handy benutzt. Der Name steht an den Bewertungen. Wer allein isst, bekommt Fisch nur vorgeschlagen, wenn er ihn mag.'),
       personWahl(bekannt, () => ctx.render()),
     ),
     demoModus

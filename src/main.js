@@ -30,6 +30,7 @@ const ANSICHTEN = {
   rezepte: { render: rezeptListe, titel: 'Rezepte' },
   log: { render: log, titel: 'Gegessen' },
   rezept: { render: rezeptDetail, tab: 'rezepte', zurueck: true },
+  waehlen: { render: rezeptListe, tab: 'woche', zurueck: true, titel: 'Rezept wählen' },
   'rezept-form': { render: rezeptForm, tab: 'rezepte', zurueck: true, formular: true },
   kochen: { render: kochModus, tab: 'rezepte', zurueck: true, titel: 'Kochmodus', formular: true, ohneLeiste: true },
   claude: { render: claude, tab: 'woche', zurueck: true, formular: true },

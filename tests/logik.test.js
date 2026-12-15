@@ -510,3 +510,34 @@ describe('Woche würfeln', () => {
     expect(neu).toEqual([{ datum: '2026-12-16', rezept_id: 'fisch' }]);
   });
 });
+
+import { gesamtListe } from '../src/liste.js';
+
+describe('Einkaufsliste über alle Wochen', () => {
+  const spinat = (id, titel) => r(id, titel, { portionen: 2, zutaten: [{ menge: '200 g', name: 'Spinat' }, { menge: '2', name: 'Knoblauchzehen' }] });
+  const rezepte = [spinat('a', 'Pasta'), spinat('b', 'Curry'), r('c', 'Alt', { zutaten: [{ menge: '1', name: 'Gurke' }] })];
+  const plan = [
+    { datum: '2026-12-10', rezept_id: 'c' },            // vorbei
+    { datum: '2026-12-16', rezept_id: 'a' },            // diese Woche
+    { datum: '2026-12-22', rezept_id: 'b' },            // nächste Woche
+  ];
+  const basis = { wochenplan: plan, rezepte, vorrat: [], abgehakt: [], heute: '2026-12-15' };
+  it('nimmt alle geplanten Abende ab heute, egal welche Woche', () => {
+    const l = gesamtListe(basis);
+    expect(l.abende.map((a) => a.datum)).toEqual(['2026-12-16', '2026-12-22']);
+    expect(l.offen.map((e) => [e.name, e.menge])).toEqual([['Spinat', '400 g']]);
+    expect(l.offen[0].daten).toEqual(['2026-12-16', '2026-12-22']);
+  });
+  it('Häkchen gelten pro Abend: ein neuer Abend bringt nur seine Menge zurück', () => {
+    const l = gesamtListe({ ...basis, abgehakt: [{ woche: '2026-12-16', zutat: 'spinat' }] });
+    expect(l.offen.map((e) => [e.name, e.menge, e.daten])).toEqual([['Spinat', '200 g', ['2026-12-22']]]);
+    expect(l.imWagen.map((e) => [e.name, e.menge])).toEqual([['Spinat', '200 g']]);
+  });
+  it('leerer Grundvorrat steht drauf, auch ohne geplantes Rezept', () => {
+    const l = gesamtListe({ ...basis, wochenplan: [], vorrat: [{ zutat: 'Knoblauch', status: 'leer' }] });
+    expect(l.nachkaufen).toEqual([{ zutat: 'Knoblauch', rezepte: [] }]);
+    const mit = gesamtListe({ ...basis, vorrat: [{ zutat: 'Knoblauch', status: 'leer' }] });
+    expect(mit.nachkaufen[0].rezepte).toEqual(['Pasta', 'Curry']);
+    expect(mit.offen.some((e) => e.name === 'Knoblauch')).toBe(false); // nicht doppelt
+  });
+});

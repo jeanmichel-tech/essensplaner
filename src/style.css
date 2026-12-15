@@ -953,3 +953,43 @@ body.ohne-leiste .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
 .woche-wuerfeln .hinweis { margin: 8px 4px 0; font-size: 14px; }
 .claude-haken { display: flex; gap: 10px; align-items: flex-start; color: #fff; font-size: 15px; line-height: 1.4; cursor: pointer; }
 .claude-haken input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--mango); }
+
+/* Personen auf diesem Handy */
+.person-chip { min-height: 48px; padding: 6px 20px; font-size: 17px; font-weight: 750; }
+.person-neu { display: grid; gap: 10px; }
+.person-neu > summary { cursor: pointer; font-weight: 750; color: var(--lagune); list-style: none; padding: 6px 0; }
+.person-neu > summary::-webkit-details-marker { display: none; }
+.person-neu > summary::before { content: '+ '; }
+.person-neu[open] > summary::before { content: '– '; }
+.person-neu[open] { gap: 12px; }
+.waehlen-kopf { display: grid; gap: 6px; margin-bottom: 14px; }
+.waehlen-kopf h1 { margin: 0; }
+.rezept-eintrag.aktuell { border-color: var(--lagune); }
+
+/* Ganze Karte öffnet das Rezept */
+.abend-mit { cursor: pointer; }
+.abende-vorbei-titel { margin-top: 28px; }
+.abend-waehlen { grid-column: 1 / -1; min-height: 44px; }
+
+/* Heute: füllt den ersten Bildschirm, darunter der Rest der Woche */
+.abend-held {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 92px - var(--leiste-hoehe) - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 44px);
+  margin-bottom: 26px;
+  padding: 18px 18px 20px;
+}
+.abend-held .abend-inhalt { flex: 1; display: flex; flex-direction: column; }
+.abend-held .abend-rezept { flex: 1; align-content: start; gap: 8px; }
+.abend-held .abend-bild { aspect-ratio: 4 / 3; max-height: 42dvh; margin-bottom: 6px; }
+.abend-held .abend-titel { font-size: 30px; }
+.abend-held .abend-info { font-size: 16px; }
+.abend-held .abend-leer { flex: 1; display: grid; place-items: center; font-size: 26px; }
+.abend-held .abend-kochen { margin-top: 16px; }
+.abend-held .wochentag { font-size: 36px; }
+.einkauf-ansicht { margin-bottom: 12px; }
+.im-wagen-liste { margin-top: 12px; }
+.einkauf-leer { color: var(--leise); padding: 10px 4px; }
+.abend-held .wer-isst { align-self: flex-start; }
+.einkauf-ansicht .segment-knopf[aria-pressed='true'] { background: var(--lagune); border-color: var(--lagune); color: #fff; }
+.person-fisch-titel { font-weight: 750; font-size: 15px; color: var(--leise); margin-bottom: -6px; }

@@ -1,7 +1,6 @@
 import { h, icon, knopf, toast, sterne, ich, ichFisch, personWahl } from '../ui.js';
 import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName } from '../datum.js';
 import { durchschnitt, istFisch, vorschlag, wocheWuerfeln } from '../regeln.js';
-import { nachKueche } from '../ordnung.js';
 import { exportText } from '../claude.js';
 import { abendBild } from '../foto.js';
 
@@ -77,23 +76,11 @@ export default function woche(el, ctx) {
     else ctx.aendern('gegessen', { id: crypto.randomUUID(), datum, rezept_id: rezept.id });
   }
 
+  /** Rezept selbst aussuchen: auf der Rezepte-Seite, nach Küche sortiert. */
   function auswahl(datum, aktuell) {
-    const sortiert = [...daten.rezepte].sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
-    return h('label', { class: 'auswahl' },
-      h('span', { class: 'unsichtbar' }, `Rezept für ${wochentagName(datum)} wählen`),
-      h('select', {
-        onchange: (e) => {
-          if (!e.target.value) return;
-          ctx.aendern('wochenplan', { datum, rezept_id: e.target.value === 'frei' ? null : e.target.value });
-        },
-        value: '',
-      },
-      h('option', { value: '' }, aktuell ? 'Anderes Rezept wählen …' : 'Selbst wählen …'),
-      aktuell ? h('option', { value: 'frei' }, 'Abend frei lassen') : null,
-      // nach Küche gruppiert, innerhalb alphabetisch
-      nachKueche(sortiert.filter((r) => r.id !== aktuell)).map((g) => h('optgroup', { label: g.name },
-        g.rezepte.map((r) => h('option', { value: r.id }, istFisch(r) ? `${r.titel} (Fisch)` : r.titel))))),
-    );
+    return knopf(aktuell ? 'Anderes Rezept wählen' : 'Selbst wählen', () => ctx.navigiere('waehlen', { datum }), 'leise', {
+      class: 'knopf knopf-leise abend-waehlen', 'aria-label': `Rezept für ${wochentagName(datum)} selbst wählen`,
+    });
   }
 
   /** Zusammen ↔ nur ich. Allein darf es Fisch geben, wenn die Person ihn mag. */
@@ -125,6 +112,9 @@ export default function woche(el, ctx) {
     ));
   }
 
+  // Heute füllt den ersten Bildschirm, darunter der Rest der Woche
+  const heuteDa = tage.includes(heute());
+  if (heuteDa) el.append(karte(heute(), true));
   el.append(wochenNav(ctx));
   if (tage[6] >= heute()) {
     el.append(h('div', { class: 'woche-wuerfeln' },
@@ -133,24 +123,30 @@ export default function woche(el, ctx) {
     ));
   }
 
-  const liste = h('ol', { class: 'abende' });
-  for (const datum of tage) {
+  /** Karte für einen Abend. held = heute, groß oben über dem Rest der Woche. */
+  function karte(datum, held = false) {
     const plan = daten.wochenplan.find((p) => p.datum === datum);
     const rezept = plan?.rezept_id ? rezeptVon(plan.rezept_id) : null;
     const istHeute = datum === heute();
     const vorbei = datum < heute();
     const gegessen = rezept && daten.gegessen.some((g) => g.datum === datum && g.rezept_id === rezept.id);
     const schnitt = rezept && durchschnitt(daten.bewertungen, rezept.id);
+    const oeffnen = () => ctx.navigiere('rezept', rezept.id);
+    const gegessenKnopf = () => knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) });
 
-    liste.append(h('li', { class: `abend${rezept ? '' : ' abend-frei'}${istHeute ? ' abend-heute' : ''}${vorbei ? ' abend-vorbei' : ''}` },
+    return h(held ? 'section' : 'li', {
+      class: `abend${rezept ? ' abend-mit' : ' abend-frei'}${istHeute ? ' abend-heute' : ''}${vorbei ? ' abend-vorbei' : ''}${held ? ' abend-held' : ''}`,
+      // Die ganze Karte öffnet das Rezept, nur Knöpfe darin machen ihr eigenes
+      onclick: rezept ? (e) => { if (!e.target.closest('button, a, input, select, label')) oeffnen(); } : null,
+    },
       h('div', { class: 'abend-tag' },
-        h('span', { class: 'wochentag' }, wochentagName(datum)),
-        h('span', { class: 'datum' }, istHeute ? `heute, ${kurzDatum(datum)}` : kurzDatum(datum)),
+        h('span', { class: 'wochentag' }, held ? 'Heute' : wochentagName(datum)),
+        h('span', { class: 'datum' }, held ? `${wochentagName(datum)}, ${kurzDatum(datum)}` : istHeute ? `heute, ${kurzDatum(datum)}` : kurzDatum(datum)),
       ),
       werIsstKnopf(datum, plan, vorbei),
       h('div', { class: 'abend-inhalt' },
         rezept
-          ? h('button', { type: 'button', class: 'abend-rezept', onclick: () => ctx.navigiere('rezept', rezept.id) },
+          ? h('button', { type: 'button', class: 'abend-rezept', onclick: oeffnen },
             vorbei ? null : abendBild(rezept), // vergangene Abende bleiben schlank
             h('span', { class: 'abend-titel' }, rezept.titel),
             h('span', { class: 'abend-info' },
@@ -159,25 +155,32 @@ export default function woche(el, ctx) {
               schnitt != null ? h('span', { class: 'sterne', 'aria-label': `${schnitt} von 5 Sternen` }, sterne(schnitt)) : null,
               istFisch(rezept) ? h('span', { class: `marke marke-fisch${plan.fisch_ok ? '' : ' warnung'}` }, plan.fisch_ok ? 'Fisch' : 'Fisch, isst nicht jeder!') : null,
             ))
-          : h('p', { class: 'abend-leer' }, 'Frei'),
+          : h('p', { class: 'abend-leer' }, held ? 'Noch nichts geplant' : 'Frei'),
+        held && rezept && !gegessen
+          ? knopf([icon('kochen', 24), 'Kochen starten'], () => ctx.navigiere('kochen', rezept.id), 'primaer', { class: 'knopf knopf-primaer breit knopf-gross abend-kochen' })
+          : null,
         // Vergangene Tage lassen sich nicht mehr umplanen, nur „Gegessen“ nachtragen.
         vorbei
-          ? (rezept ? h('div', { class: 'abend-knoepfe' },
-            knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) }),
-          ) : null)
+          ? (rezept ? h('div', { class: 'abend-knoepfe' }, gegessenKnopf()) : null)
           : h('div', { class: 'abend-knoepfe' },
             rezept
-              ? [
-                knopf('Neu würfeln', () => wuerfeln(datum, [rezept.id]), 'zweit'),
-                istHeute ? knopf(gegessen ? '✓ Gegessen' : 'Gegessen?', () => gegessenUmschalten(datum, rezept), gegessen ? 'erledigt' : 'zweit', { 'aria-pressed': String(!!gegessen) }) : null,
-              ]
+              ? [knopf('Neu würfeln', () => wuerfeln(datum, [rezept.id]), 'zweit'), istHeute ? gegessenKnopf() : null]
               : knopf('Vorschlag', () => wuerfeln(datum), 'primaer'),
             auswahl(datum, rezept?.id),
           ),
       ),
-    ));
+    );
   }
-  el.append(liste);
+
+  const kommende = tage.filter((d) => d > heute() || (!heuteDa && d >= heute()));
+  const vorbei = tage.filter((d) => d < heute());
+  if (kommende.length) el.append(h('ol', { class: 'abende' }, kommende.map((d) => karte(d))));
+  if (vorbei.length) {
+    el.append(
+      h('h2', { class: 'zwischentitel abende-vorbei-titel' }, 'Schon vorbei'),
+      h('ol', { class: 'abende' }, vorbei.map((d) => karte(d))),
+    );
+  }
 
   const wahl = (ctx.zustand.ui.claude ??= { modus: localStorage.getItem('abendessen_claude_modus') || 'neu', wunsch: '' });
 

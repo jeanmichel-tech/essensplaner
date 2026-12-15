@@ -6,7 +6,7 @@ import { HAUSHALT_PERSONEN } from '../kueche.js';
 import { durchschnitt, istFisch } from '../regeln.js';
 import { nachKueche } from '../ordnung.js';
 import { fotoBereich, vorschau } from '../foto.js';
-import { heute, kurzDatum, tageZwischen } from '../datum.js';
+import { heute, kurzDatum, tageZwischen, wochentagName } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
 
 // ── Liste ──────────────────────────────────────────────────
@@ -16,6 +16,14 @@ export function rezeptListe(el, ctx) {
   zustand.ui.rezeptSuche ??= '';
   zustand.ui.rezeptTag ??= null;
   zustand.ui.offeneOrdner ??= [];
+  // Auswahl für einen Abend im Wochenplan: antippen trägt das Rezept dort ein
+  const fuerDatum = zustand.ansicht === 'waehlen' ? zustand.param?.datum : null;
+  const planFuer = fuerDatum ? daten.wochenplan.find((p) => p.datum === fuerDatum) : null;
+  const waehle = (r) => {
+    ctx.aendern('wochenplan', { datum: fuerDatum, rezept_id: r?.id ?? null });
+    toast(r ? `${r.titel} am ${wochentagName(fuerDatum)}.` : `${wochentagName(fuerDatum)} bleibt frei.`, 'ok');
+    history.back();
+  };
 
   const alleTags = [...new Set(daten.rezepte.flatMap((r) => r.tags ?? []))].sort((a, b) => a.localeCompare(b, 'de'));
   const zuletzt = (id) => daten.gegessen.filter((g) => g.rezept_id === id).map((g) => g.datum).sort().at(-1);
@@ -28,14 +36,18 @@ export function rezeptListe(el, ctx) {
       r.dauer_min ? `${r.dauer_min} min` : null,
       z ? `zuletzt ${tageZwischen(z, heute()) === 0 ? 'heute' : `am ${kurzDatum(z)}`}` : 'noch nie gegessen',
     ].filter(Boolean).join(', ');
+    // Beim Auswählen: schon an einem Abend in der Nähe geplant?
+    const geplant = fuerDatum ? daten.wochenplan.filter((p) => p.rezept_id === r.id && p.datum !== fuerDatum && Math.abs(tageZwischen(p.datum, fuerDatum)) < 7) : [];
     return h('li', {},
-      h('button', { type: 'button', class: `rezept-eintrag${r.bild ? ' mit-bild' : ''}`, onclick: () => ctx.navigiere('rezept', r.id) },
+      h('button', { type: 'button', class: `rezept-eintrag${r.bild ? ' mit-bild' : ''}${planFuer?.rezept_id === r.id ? ' aktuell' : ''}`, onclick: () => (fuerDatum ? waehle(r) : ctx.navigiere('rezept', r.id)) },
         vorschau(r),
         h('span', { class: 'rezept-eintrag-titel' }, r.titel),
         h('span', { class: 'rezept-eintrag-info' }, info),
         h('span', { class: 'rezept-eintrag-fuss' },
           schnitt != null ? h('span', { class: 'sterne' }, sterne(schnitt)) : null,
-          istFisch(r) ? h('span', { class: 'marke marke-fisch' }, 'Fisch & Meer') : null,
+          istFisch(r) ? h('span', { class: `marke marke-fisch${fuerDatum && !planFuer?.fisch_ok ? ' warnung' : ''}` }, fuerDatum && !planFuer?.fisch_ok ? 'Fisch, isst nicht jeder!' : 'Fisch & Meer') : null,
+          planFuer?.rezept_id === r.id ? h('span', { class: 'marke' }, 'gerade geplant') : null,
+          geplant.length ? h('span', { class: 'marke marke-fast' }, `schon am ${geplant.map((p) => wochentagName(p.datum).slice(0, 2)).join(', ')}`) : null,
         ),
       ));
   };
@@ -96,9 +108,15 @@ export function rezeptListe(el, ctx) {
 
   const wenige = daten.rezepte.length < 10;
   const block = claudeSammeln(ctx, !wenige);
+  const kopf = fuerDatum
+    ? h('div', { class: 'waehlen-kopf' },
+      h('h1', {}, `Für ${wochentagName(fuerDatum)}, ${kurzDatum(fuerDatum)}`),
+      h('p', { class: 'hinweis' }, 'Küche aufklappen und Rezept antippen, dann steht es im Wochenplan.'),
+      planFuer?.rezept_id ? knopf('Abend frei lassen', () => waehle(null), 'zweit') : null,
+    )
+    : [wenige ? block : null, knopf([icon('neu', 22), 'Neues Rezept'], () => ctx.navigiere('rezept-form', null), 'primaer', { class: 'knopf knopf-primaer breit' })];
   el.append(
-    wenige ? block : null,
-    knopf([icon('neu', 22), 'Neues Rezept'], () => ctx.navigiere('rezept-form', null), 'primaer', { class: 'knopf knopf-primaer breit' }),
+    kopf,
     h('div', { class: 'suche-leiste' }, h('input', {
       type: 'search',
       class: 'eingabe',
@@ -109,7 +127,7 @@ export function rezeptListe(el, ctx) {
     })),
     tagFilter,
     bereich,
-    wenige ? null : block,
+    wenige || fuerDatum ? null : block,
   );
   zeichne();
 }
