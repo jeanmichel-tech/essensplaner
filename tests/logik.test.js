@@ -759,3 +759,30 @@ describe('Was koche ich an einem anderen Tag?', async () => {
     expect(heuteText(basis)).toContain('für heute (Dienstag, 15.12.)');
   });
 });
+
+describe('Ich brauche noch … (Symbole)', async () => {
+  const { symbolVon, vorschlaege } = await import('../src/symbole.js');
+  const { abteilungVon } = await import('../src/ordnung.js');
+  it('erkennt Symbole, Spezielles vor Allgemeinem, kurze Wörter nur ganz', () => {
+    expect(symbolVon('Karotte')).toBe('🥕');
+    expect(symbolVon('Möhren')).toBe('🥕');
+    expect(symbolVon('Süßkartoffeln')).toBe('🍠');
+    expect(symbolVon('Kartoffeln, festkochend')).toBe('🥔');
+    expect(symbolVon('Reis')).toBe('🍚');
+    expect(symbolVon('Eier')).toBe('🥚');
+    expect(symbolVon('Steak')).toBe('🥩');
+    expect(symbolVon('Teelichter')).toBe('🕯️');
+    expect(symbolVon('Quatsch')).toBeNull();
+  });
+  it('Vorschläge beim Tippen', () => {
+    expect(vorschlaege('kar').map((k) => k.name)).toEqual(expect.arrayContaining(['Karotten', 'Kartoffeln']));
+    expect(vorschlaege('klo')[0].name).toBe('Klopapier');
+    expect(vorschlaege('')).toEqual([]);
+  });
+  it('Haushalt und Snacks bekommen eigene Bereiche', () => {
+    expect(abteilungVon('Klopapier')).toBe('Drogerie & Haushalt');
+    expect(abteilungVon('Schokolade')).toBe('Süßes & Snacks');
+    expect(abteilungVon('Zitronensaft')).toBe('Obst & Gemüse');
+    expect(abteilungVon('Teelichter')).toBe('Drogerie & Haushalt');
+  });
+});

@@ -93,7 +93,16 @@ const ABTEILUNGEN = [
     'wasabi', 'mangopulver', 'vanille', 'gekörnte',
   ] },
   { name: 'Tiefkühl', pruefen: 0, woerter: [', tk', ' tk', 'tk ', 'tiefgekühlt', 'tiefkühl'] },
-  { name: 'Getränke & Wein', pruefen: 8, woerter: ['wein', 'bier', 'malzbier', 'möhrensaft', 'orangensaft', 'apfelsaft', 'sekt', 'prosecco'] },
+  { name: 'Süßes & Snacks', pruefen: 1.5, woerter: ['schokolade', 'schoki', 'keks', 'chips', 'gummibär', 'popcorn', 'süßigkeit', 'eiscreme'] },
+  { name: 'Getränke & Wein', pruefen: 8, woerter: [
+    'wein', 'bier', 'malzbier', 'möhrensaft', 'orangensaft', 'apfelsaft', 'sekt', 'prosecco',
+    'mineralwasser', 'sprudel', 'saft', 'kaffee', 'espresso', 'tee', 'cola', 'limo', 'spezi',
+  ] },
+  { name: 'Drogerie & Haushalt', pruefen: -1, woerter: [
+    'klopapier', 'toilettenpapier', 'küchenrolle', 'taschentuch', 'taschentücher', 'spülmittel', 'schwamm', 'spültabs', 'spülmaschinentabs',
+    'waschmittel', 'weichspüler', 'seife', 'duschgel', 'shampoo', 'zahnpasta', 'zahnbürste', 'zahnseide', 'müllbeutel', 'müllsack',
+    'mülltüte', 'alufolie', 'backpapier', 'frischhaltefolie', 'batterie', 'kerze', 'teelicht', 'deo', 'putzmittel', 'reiniger',
+  ] },
 ];
 export const ABTEILUNG_SONST = 'Sonstiges';
 const PRUEF_REIHENFOLGE = [...ABTEILUNGEN].sort((a, b) => a.pruefen - b.pruefen);

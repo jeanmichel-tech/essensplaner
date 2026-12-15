@@ -112,6 +112,15 @@ create table if not exists public.nachrichten (
   gelesen_von text[] not null default '{}'
 );
 
+create table if not exists public.einkauf_extra (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 80),
+  menge text not null default '',
+  von text,
+  erstellt_am timestamptz not null default now(),
+  gekauft_am timestamptz                       -- leer = steht noch auf der Liste
+);
+
 create table if not exists public.personen (
   name text primary key check (char_length(name) between 1 and 60),
   mag_nicht text[] not null default '{}',   -- z. B. {Knoblauch, Champignons}
@@ -124,7 +133,7 @@ create table if not exists public.personen (
 do $$
 declare t text;
 begin
-  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos','nachrichten','personen'] loop
+  foreach t in array array['rezepte','bewertungen','gegessen','vorrat','wochenplan','einkauf_abgehakt','fotos','nachrichten','personen','einkauf_extra'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists haushalt_zugriff on public.%I', t);
     execute format(

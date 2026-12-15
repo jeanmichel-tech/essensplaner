@@ -1134,3 +1134,41 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
 .tag-ki-wer.allein { background: #fbe7b5; }
 .tag-ki-wer .icon { flex: none; }
 .heute-karte.tag-ki > .heute-karte-inhalt { padding-top: 18px; }
+
+/* „Ich brauche noch …“ */
+.brauche { margin: 4px 0 18px; }
+.brauche-zeile { display: flex; gap: 10px; align-items: center; }
+.brauche-feld { flex: 1; min-width: 0; font-size: 18px; min-height: 56px; border-radius: 18px; }
+.brauche-knopf {
+  flex: none; width: 56px; height: 56px; border-radius: 18px; border: 0;
+  background: var(--lagune); color: #fff; font-size: 30px; font-weight: 700; line-height: 1;
+  box-shadow: 0 3px 0 rgba(23, 56, 74, 0.25);
+}
+.brauche-knopf:active { transform: translateY(2px); box-shadow: none; }
+.brauche-vorschlaege { display: none; margin-top: 12px; }
+.brauche.offen .brauche-vorschlaege { display: block; }
+.kacheln-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.kacheln-titel { margin: 0; color: var(--leise); font-size: 14px; font-weight: 700; }
+.kacheln-zu { border: 0; background: none; color: var(--lagune); font-weight: 750; font-size: 15px; padding: 6px 2px; min-height: 36px; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.kachel {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  aspect-ratio: 1; padding: 6px 4px; border-radius: 22px;
+  background: var(--muschel); border: 2px solid var(--linie); color: var(--tinte);
+  font: inherit; cursor: pointer; transition: transform 0.1s;
+}
+.kachel:active { transform: scale(0.94); }
+.kachel-symbol { font-size: 34px; line-height: 1.1; font-family: var(--titel); font-weight: 700; color: var(--lagune); }
+.kachel-name { font-size: 13px; font-weight: 750; line-height: 1.15; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.kachel.drauf { background: var(--lagune); border-color: var(--lagune); color: #fff; }
+.kachel.eigene { border-style: dashed; border-color: var(--mango); }
+
+/* Symbole in der Liste */
+.einkauf-symbol { flex: none; width: 28px; font-size: 24px; line-height: 1; text-align: center; }
+.einkauf-liste li.mit-weg { position: relative; }
+.einkauf-liste li.mit-weg .einkauf-zeile { padding-right: 54px; }
+.einkauf-weg {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; border-radius: 50%; border: 0; background: none;
+  color: var(--leise); font-size: 26px; line-height: 1;
+}

@@ -17,6 +17,7 @@ export const TABELLEN = {
   einkauf_abgehakt: ['woche', 'zutat'],
   nachrichten: ['id'],
   personen: ['name'],
+  einkauf_extra: ['id'],
 };
 
 export const daten = Object.fromEntries(Object.keys(TABELLEN).map((t) => [t, []]));
@@ -59,6 +60,8 @@ function supabaseBackend(code) {
     wochenplan: (q) => q.gte('datum', plusTage(heute(), -120)),
     gegessen: (q) => q.order('datum', { ascending: false }).limit(1000),
     nachrichten: (q) => q.gte('erstellt_am', plusTage(heute(), -60)),
+    // Offene immer, gekaufte nur die letzten 60 Tage (für „Zuletzt gekauft“)
+    einkauf_extra: (q) => q.or(`gekauft_am.is.null,gekauft_am.gte.${plusTage(heute(), -60)}`),
   };
   return {
     async zugangOk() { return pruefe(await c.rpc('haushalt_ok')) === true; },

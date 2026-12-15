@@ -1,6 +1,7 @@
-import { h, knopf, toast } from '../ui.js';
+import { h, knopf, toast, ich } from '../ui.js';
 import { heute, kurzDatum, wochentagName } from '../datum.js';
-import { normName } from '../einkauf.js';
+import { normName, zeileZuZutat } from '../einkauf.js';
+import { symbolVon, eintragVon, vorschlaege, OFT } from '../symbole.js';
 import { nachAbteilung } from '../ordnung.js';
 import { gesamtListe } from '../liste.js';
 
@@ -10,9 +11,16 @@ export default function einkauf(el, ctx) {
   const l = gesamtListe({ wochenplan: daten.wochenplan, rezepte: daten.rezepte, vorrat: daten.vorrat, abgehakt: daten.einkauf_abgehakt, heute: tag });
   const ansicht = (zustand.ui.einkaufAnsicht ??= 'bereich');
 
-  if (!l.abende.length && !l.nachkaufen.length) {
+  // Eigene Einträge („Ich brauche noch …“)
+  const extras = daten.einkauf_extra ?? [];
+  const extraOffen = extras.filter((x) => !x.gekauft_am).sort((a, b) => a.erstellt_am.localeCompare(b.erstellt_am));
+  const extraWagen = extras.filter((x) => x.gekauft_am && x.gekauft_am.slice(0, 10) >= tag);
+
+  el.append(braucheNoch(ctx, extraOffen, extras));
+
+  if (!l.abende.length && !l.nachkaufen.length && !extraOffen.length && !extraWagen.length) {
     el.append(h('div', { class: 'leer-zustand' },
-      h('p', {}, 'Nichts zu kaufen. Die Liste entsteht aus allen geplanten Abenden ab heute und aus dem, was im Vorrat leer ist.'),
+      h('p', {}, 'Nichts zu kaufen. Die Liste entsteht aus allen geplanten Abenden ab heute, aus dem, was im Vorrat leer ist, und aus dem, was ihr oben eintragt.'),
       knopf('Zum Wochenplan', () => ctx.navigiere('woche'), 'primaer'),
     ));
     return;
@@ -27,14 +35,24 @@ export default function einkauf(el, ctx) {
     toast(`${g.zutat} ist wieder im Vorrat.`, 'ok');
   };
 
-  const zeile = ({ name, detail, an, umschalten, marke }) => h('li', {},
+  const zeile = ({ name, detail, an, umschalten, marke, weg }) => h('li', { class: weg ? 'mit-weg' : null },
     h('label', { class: `einkauf-zeile${an ? ' abgehakt' : ''}` },
       h('input', { type: 'checkbox', checked: an, onchange: umschalten }),
+      h('span', { class: 'einkauf-symbol', 'aria-hidden': 'true' }, symbolVon(name) ?? ''),
       h('span', { class: 'einkauf-text' },
         h('span', { class: 'einkauf-name' }, name, marke ? h('span', { class: 'marke marke-fast' }, marke) : null),
         detail ? h('span', { class: 'einkauf-detail' }, detail) : null,
       ),
-    ));
+    ),
+    weg ? h('button', { type: 'button', class: 'einkauf-weg', 'aria-label': `${name} von der Liste nehmen`, onclick: weg }, '×') : null,
+  );
+  const extraZeile = (x) => zeile({
+    name: x.name,
+    detail: [x.menge, x.von && x.von !== ich() ? `notiert von ${x.von}` : null].filter(Boolean).join(', '),
+    an: !!x.gekauft_am,
+    umschalten: () => ctx.aendern('einkauf_extra', { ...x, gekauft_am: x.gekauft_am ? null : new Date().toISOString() }),
+    weg: x.gekauft_am ? null : () => ctx.entfernen('einkauf_extra', { id: x.id }),
+  });
   const zutatZeile = (e, an) => zeile({
     name: e.name,
     detail: [e.menge, e.rezepte.join(', ')].filter(Boolean).join(' für '),
@@ -64,12 +82,12 @@ export default function einkauf(el, ctx) {
     );
   };
 
-  const offenZahl = l.offen.length + l.nachkaufen.length;
+  const offenZahl = l.offen.length + l.nachkaufen.length + extraOffen.length;
   const bis = l.abende.at(-1)?.datum;
   el.append(
     h('p', { class: 'hinweis' }, l.abende.length
-      ? `Für alle ${l.abende.length === 1 ? 'geplanten Abend' : `${l.abende.length} geplanten Abende`} ab heute${bis ? ` bis ${wochentagName(bis).slice(0, 2)} ${kurzDatum(bis)}` : ''}, dazu was im Vorrat leer ist.`
-      : 'Kein Abend geplant, nur was im Vorrat leer ist.'),
+      ? `Für alle ${l.abende.length === 1 ? 'geplanten Abend' : `${l.abende.length} geplanten Abende`} ab heute${bis ? ` bis ${wochentagName(bis).slice(0, 2)} ${kurzDatum(bis)}` : ''}, dazu was im Vorrat leer ist und was ihr notiert habt.`
+      : 'Kein Abend geplant: was im Vorrat leer ist und was ihr notiert habt.'),
     h('div', { class: 'segment zwei einkauf-ansicht', role: 'group', 'aria-label': 'Sortierung' },
       [['bereich', 'Nach Bereich im Laden'], ['rezept', 'Nach Rezept']].map(([wert, text]) => h('button', {
         type: 'button', class: 'segment-knopf', 'aria-pressed': String(ansicht === wert),
@@ -83,17 +101,22 @@ export default function einkauf(el, ctx) {
     const alle = [
       ...l.offen.map((e) => ({ ...e, art: 'zutat' })),
       ...l.nachkaufen.map((g) => ({ ...g, name: g.zutat, menge: '', art: 'vorrat' })),
+      ...extraOffen.map((x) => ({ ...x, art: 'extra' })),
     ];
     if (alle.length) {
       el.append(h('div', { class: 'ordner-liste' }, nachAbteilung(alle).map((g) => ordner(g.name, g.eintraege.length,
-        g.eintraege.map((e) => (e.art === 'vorrat' ? nachkaufZeile(e) : zutatZeile(e, false)))))));
+        g.eintraege.map((e) => (e.art === 'vorrat' ? nachkaufZeile(e) : e.art === 'extra' ? extraZeile(e) : zutatZeile(e, false)))))));
     }
-    if (l.imWagen.length) {
+    if (l.imWagen.length || extraWagen.length) {
+      const zahl = l.imWagen.length + extraWagen.length;
       el.append(
         h('div', { class: 'ordner-liste im-wagen-liste' },
-          ordner('Im Wagen', l.imWagen.length, l.imWagen.map((e) => zutatZeile(e, true)), { offen: false, klasse: 'im-wagen' })),
+          ordner('Im Wagen', zahl, [...l.imWagen.map((e) => zutatZeile(e, true)), ...extraWagen.map(extraZeile)], { offen: false, klasse: 'im-wagen' })),
         h('div', { class: 'knopf-stapel' },
-          knopf('Häkchen zurücksetzen', () => l.imWagen.forEach((e) => zuruecknehmen(e.key, e.daten)), 'leise'),
+          knopf('Häkchen zurücksetzen', () => {
+            l.imWagen.forEach((e) => zuruecknehmen(e.key, e.daten));
+            if (extraWagen.length) ctx.aendern('einkauf_extra', extraWagen.map((x) => ({ ...x, gekauft_am: null })));
+          }, 'leise'),
         ),
       );
     }
@@ -111,6 +134,7 @@ export default function einkauf(el, ctx) {
       { schluessel: `abend-${a.datum}` },
     ));
     if (l.nachkaufen.length) gruppen.unshift(ordner('Vorrat nachkaufen', l.nachkaufen.length, l.nachkaufen.map(nachkaufZeile)));
+    if (extraOffen.length || extraWagen.length) gruppen.unshift(ordner('Notiert', extraOffen.length, [...extraOffen, ...extraWagen].map(extraZeile)));
     el.append(h('div', { class: 'ordner-liste' }, gruppen));
   }
 
@@ -122,3 +146,82 @@ export default function einkauf(el, ctx) {
   }
 }
 
+
+/**
+ * „Ich brauche noch …“: Feld mit Kacheln. Beim Tippen passende Vorschläge mit Symbol,
+ * ohne Text das zuletzt Gekaufte und was man oft braucht. Antippen setzt es auf die Liste.
+ */
+function braucheNoch(ctx, offen, alle) {
+  const ui = ctx.zustand.ui;
+  const aufListe = (name) => offen.some((x) => normName(x.name) === normName(name));
+  const zuletzt = [];
+  for (const x of [...alle].filter((x) => x.gekauft_am).sort((a, b) => b.gekauft_am.localeCompare(a.gekauft_am))) {
+    if (!zuletzt.some((n) => normName(n) === normName(x.name))) zuletzt.push(x.name);
+  }
+
+  function hinzu(text) {
+    const z = zeileZuZutat(text);
+    if (!z?.name) return;
+    const name = z.name.charAt(0).toUpperCase() + z.name.slice(1);
+    // Wie ein Schalter: was schon drauf steht, nimmt ein Tipp wieder runter
+    const da = offen.find((x) => normName(x.name) === normName(name));
+    if (da) { ctx.entfernen('einkauf_extra', { id: da.id }); toast(`${da.name} ist wieder runter von der Liste.`); return; }
+    ui.brauche = '';
+    ctx.aendern('einkauf_extra', { id: crypto.randomUUID(), name, menge: z.menge ?? '', von: ich() || null, erstellt_am: new Date().toISOString(), gekauft_am: null });
+    toast(`${symbolVon(name) ?? '✓'} ${name} steht auf der Liste.`, 'ok');
+  }
+
+  const kachel = (name, emoji, extra = '') => h('button', {
+    type: 'button', class: `kachel${aufListe(name) ? ' drauf' : ''}${extra}`,
+    'aria-label': aufListe(name) ? `${name} steht drauf, antippen nimmt es runter` : `${name} auf die Liste`,
+    onclick: () => hinzu(name),
+  },
+    h('span', { class: 'kachel-symbol', 'aria-hidden': 'true' }, emoji ?? name.charAt(0).toUpperCase()),
+    h('span', { class: 'kachel-name' }, name),
+  );
+
+  const kacheln = h('div', { class: 'kacheln' });
+  const titel = h('p', { class: 'kacheln-titel' });
+  function zeigen() {
+    const t = (ui.brauche ?? '').trim();
+    if (t) {
+      const z = zeileZuZutat(t);
+      const treffer = vorschlaege(z?.name ?? t, 11);
+      const genau = treffer.some((k) => normName(k.name) === normName(z?.name ?? t));
+      titel.textContent = 'Antippen zum Hinzufügen';
+      kacheln.replaceChildren(
+        ...(genau ? [] : [kachel(t, symbolVon(t), ' eigene')]),
+        ...treffer.map((k) => kachel(k.name, k.emoji)),
+      );
+    } else {
+      const namen = [...zuletzt.slice(0, 8), ...OFT.map((k) => k.name).filter((n) => !zuletzt.some((z) => normName(z) === normName(n)))].slice(0, 12);
+      titel.textContent = zuletzt.length ? 'Zuletzt gekauft und oft gebraucht' : 'Oft gebraucht';
+      kacheln.replaceChildren(...namen.map((n) => kachel(n, symbolVon(n) ?? eintragVon(n)?.emoji)));
+    }
+  }
+  zeigen();
+
+  const feld = h('input', {
+    class: 'eingabe brauche-feld', type: 'text', value: ui.brauche ?? '', placeholder: 'Ich brauche noch …',
+    autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'Ich brauche noch',
+    oninput: (e) => { ui.brauche = e.target.value; zeigen(); },
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); hinzu(e.target.value); } },
+  });
+
+  const oeffne = (an) => { ui.braucheOffen = an; bereich.classList.toggle('offen', an); };
+  feld.addEventListener('focus', () => oeffne(true));
+  const bereich = h('section', { class: `brauche${ui.braucheOffen ? ' offen' : ''}` },
+    h('div', { class: 'brauche-zeile' },
+      feld,
+      h('button', {
+        type: 'button', class: 'brauche-knopf', 'aria-label': 'Hinzufügen',
+        onclick: () => { if ((ui.brauche ?? '').trim()) hinzu(ui.brauche); else { oeffne(true); feld.focus(); } },
+      }, '+'),
+    ),
+    h('div', { class: 'brauche-vorschlaege' },
+      h('div', { class: 'kacheln-kopf' }, titel, h('button', { type: 'button', class: 'kacheln-zu', onclick: () => { ui.brauche = ''; feld.value = ''; zeigen(); oeffne(false); } }, 'Fertig')),
+      kacheln,
+    ),
+  );
+  return bereich;
+}
