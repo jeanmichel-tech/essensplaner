@@ -147,7 +147,10 @@ export function aendern(t, rowOderRows) {
   const rows = Array.isArray(rowOderRows) ? rowOderRows : [rowOderRows];
   for (const row of rows) daten[t] = ersetze(daten[t], t, row);
   melde();
-  return schreibe(() => backend.speichere(t, rows));
+  // Immer die ganze Zeile schicken: Ein Teil (z. B. nur id und bild) scheitert in der
+  // Datenbank an Pflichtfeldern wie dem Titel, weil „upsert“ sie wie ein neues Rezept prüft.
+  const ganz = rows.map((row) => daten[t].find((r) => schluessel(t, r) === schluessel(t, row)) ?? row);
+  return schreibe(() => backend.speichere(t, ganz));
 }
 
 export function entfernen(t, match) {
