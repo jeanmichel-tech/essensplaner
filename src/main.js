@@ -178,8 +178,14 @@ function surfer() {
   return h('span', {
     class: 'surfer',
     'aria-hidden': 'true',
-    onpointerdown: (e) => {
+    // Fährt er gerade vor der Sonne (oder dem Zurück-Pfeil), geht der Tipp an den Knopf dahinter
+    onclick: (e) => {
       e.stopPropagation();
+      const surferEl = e.currentTarget;
+      surferEl.style.pointerEvents = 'none';
+      const darunter = document.elementFromPoint(e.clientX, e.clientY)?.closest('button');
+      surferEl.style.pointerEvents = '';
+      if (darunter) { darunter.click(); return; }
       const sek = Date.now() / 1000;
       if (sek - surferZustand.sprungAb > 1.1) surferZustand.sprungAb = sek;
     },
