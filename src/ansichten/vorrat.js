@@ -3,6 +3,7 @@ import { normName } from '../einkauf.js';
 import { heute } from '../datum.js';
 import { nachAbteilung } from '../ordnung.js';
 import { RESTE_TAGE, grundBegriff, grundvorrat, reste, standardBegriff, vielleichtUebrig } from '../vorrat.js';
+import { mengeWahl } from '../uebrig.js';
 
 /**
  * Vorrat in drei Teilen:
@@ -26,13 +27,17 @@ export default function vorrat(el, ctx) {
     el.append(h('section', { class: 'frage-karte' },
       h('h2', {}, 'Noch was übrig vom Kochen?'),
       h('p', {}, 'Das habt ihr für die letzten Abende gekauft. Was noch da ist, merkt sich die App eine Woche lang und plant es ein.'),
-      h('ul', { class: 'frage-liste' }, fragen.map((f) => h('li', { class: 'frage-zeile' },
-        h('span', { class: 'frage-text' }, h('strong', {}, f.name), h('span', {}, f.rezept)),
-        h('div', { class: 'frage-knoepfe' },
-          h('button', { type: 'button', class: 'segment-knopf ja', onclick: () => setze(f.name, { status: 'da', seit: tag }) }, 'Ja'),
-          h('button', { type: 'button', class: 'segment-knopf', onclick: () => setze(f.name, { status: 'leer', seit: tag }) }, 'Nein'),
-        ),
-      ))),
+      h('ul', { class: 'frage-liste' }, fragen.map((f) => {
+        const waehlt = zustand.ui.mengeFrage === f.key;
+        return h('li', { class: `frage-zeile${waehlt ? ' mit-menge' : ''}` },
+          h('span', { class: 'frage-text' }, h('strong', {}, f.name), h('span', {}, f.rezept)),
+          h('div', { class: 'frage-knoepfe' },
+            h('button', { type: 'button', class: 'segment-knopf ja', 'aria-pressed': String(waehlt), onclick: () => { zustand.ui.mengeFrage = f.key; ctx.render(); } }, 'Ja'),
+            h('button', { type: 'button', class: 'segment-knopf', onclick: () => setze(f.name, { status: 'leer', seit: tag, menge: null }) }, 'Nein'),
+          ),
+          waehlt ? mengeWahl(f.menge, (m) => { zustand.ui.mengeFrage = null; setze(f.name, { status: 'da', seit: tag, menge: m }); }) : null,
+        );
+      })),
     ));
   }
 
@@ -54,9 +59,15 @@ export default function vorrat(el, ctx) {
     ? h('ul', { class: 'reste-liste' }, frisch.map((r) => h('li', { class: 'rest-zeile' },
       h('span', { class: 'frage-text' },
         h('strong', {}, r.zutat),
-        h('span', {}, r.tage === 0 ? 'seit heute' : r.tage === 1 ? 'seit gestern' : `seit ${r.tage} Tagen`),
+        h('span', {}, [r.menge, r.tage === 0 ? 'seit heute' : r.tage === 1 ? 'seit gestern' : `seit ${r.tage} Tagen`].filter(Boolean).join(' · ')),
       ),
-      knopf('Aufgebraucht', () => setze(r.zutat, { status: 'leer', seit: tag }), 'leise'),
+      h('div', { class: 'rest-knoepfe' },
+        knopf(r.menge ? 'Menge' : 'Wie viel?', () => { zustand.ui.restMenge = zustand.ui.restMenge === r.zutat ? null : r.zutat; ctx.render(); }, 'leise'),
+        knopf('Aufgebraucht', () => setze(r.zutat, { status: 'leer', seit: tag, menge: null }), 'leise'),
+      ),
+      zustand.ui.restMenge === r.zutat
+        ? mengeWahl(r.menge ?? '', (m) => { zustand.ui.restMenge = null; setze(r.zutat, { status: 'da', seit: r.seit, menge: m }); })
+        : null,
     )))
     : h('p', { class: 'hinweis' }, `Gerade keine Reste. Nach dem Kochen fragt die App hier nach, was übrig ist. Reste zählen ${RESTE_TAGE} Tage lang.`));
 

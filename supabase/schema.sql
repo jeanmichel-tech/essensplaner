@@ -80,7 +80,8 @@ create table if not exists public.vorrat (
   zutat  text primary key,
   status text not null check (status in ('da', 'fast leer', 'leer')),
   basis  boolean,                    -- Grundvorrat: null = Wort-Regel, true/false = selbst festgelegt
-  seit   date default current_date   -- für Reste: verfallen nach 7 Tagen
+  seit   date default current_date,  -- für Reste: verfallen nach 7 Tagen
+  menge  text                        -- grobe Menge eines Rests, z. B. „etwa die Hälfte“ oder „100 ml“
 );
 
 -- Großes eigenes Foto, wird erst beim Öffnen des Rezepts geladen

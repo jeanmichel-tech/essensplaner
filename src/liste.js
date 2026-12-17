@@ -20,6 +20,7 @@ function sammeln(rezepte, vorrat) {
     if (!g) { gruppen.set(key, { ...e, key, name: zeilenName(e.name), rezepte: [...e.rezepte] }); continue; }
     g.menge = [...new Set([g.menge, e.menge].filter(Boolean))].join(' + ');
     g.rezepte = [...new Set([...g.rezepte, ...e.rezepte])];
+    g.rest ??= e.rest;
   }
   return { liste: [...gruppen.values()], vorhanden };
 }

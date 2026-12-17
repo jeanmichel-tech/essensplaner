@@ -60,7 +60,7 @@ export default function einkauf(el, ctx) {
   });
   const zutatZeile = (e, an) => zeile({
     name: e.name,
-    detail: [e.menge, e.rezepte.join(', ')].filter(Boolean).join(' für '),
+    detail: [[e.menge, e.rezepte.join(', ')].filter(Boolean).join(' für '), e.rest ? `Rest da: ${e.rest}` : null].filter(Boolean).join(' · '),
     an,
     umschalten: () => (an ? zuruecknehmen(e.key, e.daten) : abhaken(e.key, e.daten)),
   });
@@ -134,7 +134,7 @@ export default function einkauf(el, ctx) {
       a.eintraege.filter((e) => !e.abgehakt).length,
       a.eintraege.length
         ? a.eintraege.map((e) => zeile({
-          name: e.name, detail: e.menge, an: e.abgehakt,
+          name: e.name, detail: [e.menge, e.rest ? `Rest da: ${e.rest}` : null].filter(Boolean).join(' · '), an: e.abgehakt,
           umschalten: () => (e.abgehakt ? zuruecknehmen(e.key, [a.datum]) : abhaken(e.key, [a.datum])),
         }))
         : [h('li', { class: 'einkauf-leer' }, 'Alles da.')],

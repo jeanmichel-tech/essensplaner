@@ -7,7 +7,7 @@ import { abneigungen, durchschnitt, istFisch, magNichtIn, magNichtText } from '.
 import { nachKueche } from '../ordnung.js';
 import { fotoBereich, vorschau } from '../foto.js';
 import { heuteText } from '../claude.js';
-import { reste } from '../vorrat.js';
+import { reste, restText } from '../vorrat.js';
 import { heute, kurzDatum, tageZwischen, wochentagName } from '../datum.js';
 import { rezeptLoeschen } from '../db.js';
 
@@ -191,7 +191,7 @@ function tagInhalt(ctx, tag) {
 
 /** Aufklappbare Karte „Was koche ich heute?“ auf der Rezepte-Seite. */
 function heuteVorschlag(ctx) {
-  const restNamen = reste(ctx.daten.vorrat, heute()).map((r) => r.zutat);
+  const restNamen = reste(ctx.daten.vorrat, heute()).map(restText);
   return h('details', { class: 'heute-karte', open: !!ctx.zustand.ui.heuteOffen, ontoggle: (e) => { ctx.zustand.ui.heuteOffen = e.currentTarget.open; } },
     h('summary', {},
       h('span', { class: 'heute-karte-titel' }, 'Was koche ich heute?'),
@@ -205,7 +205,7 @@ function heuteVorschlag(ctx) {
 export function tagKi(el, ctx) {
   const tag = ctx.zustand.param?.datum ?? heute();
   if (tag < heute()) { el.append(h('p', { class: 'hinweis' }, 'Dieser Abend ist schon vorbei.')); return; }
-  const restNamen = reste(ctx.daten.vorrat, heute()).map((r) => r.zutat);
+  const restNamen = reste(ctx.daten.vorrat, heute()).map(restText);
   el.append(
     h('h1', {}, tag === heute() ? 'Was koche ich heute?' : `Was koche ich am ${wochentagName(tag)}?`),
     h('p', { class: 'hinweis' }, `${wochentagName(tag)}, ${kurzDatum(tag)}${restNamen.length ? ` · Reste, die weg müssen: ${restNamen.join(', ')}` : ''}. Wer isst, stellst du im Wochenplan am Tag ein.`),

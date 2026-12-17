@@ -786,3 +786,28 @@ describe('Ich brauche noch … (Symbole)', async () => {
     expect(abteilungVon('Teelichter')).toBe('Drogerie & Haushalt');
   });
 });
+
+describe('Reste mit Menge', () => {
+  const rezept = { titel: 'Rahmnudeln', zutaten: [{ menge: '200 ml', name: 'Sahne' }, { menge: '250 g', name: 'Bandnudeln' }] };
+  it('zieht eine genaue Menge ab', () => {
+    const { liste } = einkaufsliste([rezept], [{ zutat: 'Sahne', status: 'da', menge: '100 ml' }]);
+    const sahne = liste.find((e) => e.key === 'sahne');
+    expect(sahne.menge).toBe('100 ml');
+    expect(sahne.rest).toBe('100 ml');
+  });
+  it('blendet aus, wenn der Rest reicht', () => {
+    const { liste, vorhanden } = einkaufsliste([rezept], [{ zutat: 'Sahne', status: 'da', menge: '0,25 l' }]);
+    expect(liste.some((e) => e.key === 'sahne')).toBe(false);
+    expect(vorhanden.some((e) => e.key === 'sahne')).toBe(true);
+  });
+  it('lässt eine grobe Menge mit Hinweis auf der Liste', () => {
+    const { liste } = einkaufsliste([rezept], [{ zutat: 'Sahne', status: 'da', menge: 'etwa die Hälfte' }]);
+    const sahne = liste.find((e) => e.key === 'sahne');
+    expect(sahne.menge).toBe('200 ml');
+    expect(sahne.rest).toBe('etwa die Hälfte');
+  });
+  it('ohne Menge wie bisher: gilt als da', () => {
+    const { liste } = einkaufsliste([rezept], [{ zutat: 'Sahne', status: 'da' }]);
+    expect(liste.some((e) => e.key === 'sahne')).toBe(false);
+  });
+});

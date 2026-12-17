@@ -129,6 +129,7 @@ Im Text stehen eure Rezepte mit Bewertungen und Notizen, das Log der letzten 30 
 - **„Nicht gespeichert: …“** nach dem Einrichten: Prüfen, ob `schema.sql` komplett durchgelaufen ist. Erscheint ein Hinweis auf CORS oder `x-haushalt`, bitte melden: Dann muss der Code-Header anders übergeben werden.
 - **Update Dezember 2026 (Personen, „Wer isst“):** Wer die Datenbank vorher angelegt hat, führt einmal [`supabase/update-2026-12-personen.sql`](supabase/update-2026-12-personen.sql) im SQL Editor aus. Für euer Projekt ist das schon erledigt.
 - **Update Dezember 2026 („Ich brauche noch …“):** [`supabase/update-2026-12-einkauf-extra.sql`](supabase/update-2026-12-einkauf-extra.sql) einmal ausführen. Für euer Projekt ist das schon erledigt.
+- **Update Dezember 2026 (Menge bei Resten):** [`supabase/update-2026-12-vorrat-menge.sql`](supabase/update-2026-12-vorrat-menge.sql) einmal ausführen. Für euer Projekt ist das schon erledigt. Reste haben dann eine grobe Menge („etwa die Hälfte“) oder eine genaue („100 ml“). Eine genaue zieht die Einkaufsliste ab, eine grobe steht dort als Hinweis „Rest da: …“.
 - **Update Dezember 2026 („Was mag wer nicht?“):** [`supabase/update-2026-12-mag-nicht.sql`](supabase/update-2026-12-mag-nicht.sql) einmal ausführen. Für euer Projekt ist das schon erledigt.
 - **Neue Version kommt nicht an:** App einmal ganz schließen und neu öffnen. Der Offline-Speicher lädt die Seite beim Start neu, sobald Netz da ist.
 

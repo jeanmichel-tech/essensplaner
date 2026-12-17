@@ -1292,3 +1292,16 @@ html:has(.ansicht-kochen), body:has(.ansicht-kochen) { overscroll-behavior-y: no
 .uebrig-fenster .frage-knoepfe .segment-knopf:not(.ja) { background: var(--muschel); border-color: var(--linie); color: var(--tinte); }
 .uebrig-fenster .frage-knoepfe .segment-knopf.nein { background: var(--leise); border-color: var(--leise); color: #fff; }
 .uebrig-fenster > .knopf-leise { width: 100%; }
+
+/* Wie viel ist noch da? */
+.frage-zeile.mit-menge { flex-wrap: wrap; }
+.menge-wahl { flex-basis: 100%; display: grid; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 2px dashed var(--linie); }
+.menge-frage { font-weight: 750; color: var(--lagune-tief); }
+.menge-wahl .chips { margin: 0; }
+.menge-genau-zeile { display: flex; gap: 8px; }
+.menge-genau-zeile .eingabe { flex: 1; min-height: 46px; }
+.menge-genau-zeile .knopf { min-height: 46px; padding-inline: 18px; }
+.rest-zeile { flex-wrap: wrap; }
+.rest-knoepfe { display: flex; gap: 4px; }
+.menge-wahl .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.menge-wahl .chip { min-height: 38px; padding: 6px 12px; font-size: 15px; }

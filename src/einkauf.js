@@ -138,9 +138,26 @@ export function einkaufsliste(rezepte, vorrat = []) {
       e.summen.set(einheit, (e.summen.get(einheit) ?? 0) + zahl);
     }
   }
-  const status = new Map(vorrat.map((v) => [normName(v.zutat), v.status]));
+  const imVorrat = new Map(vorrat.map((v) => [normName(v.zutat), v]));
   const alle = [...map.values()]
-    .map((e) => ({ key: e.key, name: e.name, menge: mengeText(e), rezepte: [...e.rezepte], status: status.get(e.key) ?? null }))
+    .map((e) => {
+      const v = imVorrat.get(e.key);
+      let status = v?.status ?? null;
+      let rest = null;
+      // Ein Rest mit Menge deckt nicht unbedingt alles: genaue Menge abziehen, grobe nur als Hinweis
+      if (status === 'da' && v.menge) {
+        let { zahl, einheit } = parseMenge(v.menge);
+        if (einheit === 'kg') { zahl *= 1000; einheit = 'g'; }
+        if (einheit === 'l') { zahl *= 1000; einheit = 'ml'; }
+        const brauche = zahl != null ? e.summen.get(einheit) : null;
+        if (brauche == null || brauche - zahl > 0.0001) {
+          if (brauche != null) e.summen.set(einheit, brauche - zahl);
+          status = null;
+          rest = v.menge;
+        }
+      }
+      return { key: e.key, name: e.name, menge: mengeText(e), rezepte: [...e.rezepte], status, rest };
+    })
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   return {
     liste: alle.filter((e) => e.status !== 'da'),

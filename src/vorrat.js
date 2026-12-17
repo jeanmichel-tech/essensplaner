@@ -105,12 +105,18 @@ export function wirksamerVorrat({ vorrat, rezepte, heute }) {
   }
   for (const v of vorrat) {
     const k = normName(v.zutat);
-    if (!ergebnis.has(k) && !istGrund(v.zutat, vorrat) && v.status === 'da' && frisch(v, heute)) ergebnis.set(k, { zutat: v.zutat, status: 'da' });
+    if (!ergebnis.has(k) && !istGrund(v.zutat, vorrat) && v.status === 'da' && frisch(v, heute)) ergebnis.set(k, { zutat: v.zutat, status: 'da', menge: v.menge ?? null });
   }
   return [...ergebnis.values()];
 }
 
-/** Reste, die noch frisch sind: [{zutat, seit, tage}] */
+/** Grobe Mengen für Reste zum Antippen */
+export const REST_MENGEN = ['ein bisschen', 'etwa die Hälfte', 'noch fast alles'];
+
+/** Rest als Text, z. B. „Sahne (etwa die Hälfte)“ */
+export const restText = (r) => (r.menge ? `${r.zutat} (${r.menge})` : r.zutat);
+
+/** Reste, die noch frisch sind: [{zutat, seit, tage, menge}] */
 export function reste(vorrat, heute) {
   return vorrat
     .filter((v) => v.status === 'da' && v.basis == null && !standardBegriff(v.zutat) && frisch(v, heute))
@@ -157,7 +163,7 @@ export function vielleichtUebrig({ vorrat, rezepte, wochenplan, einkaufAbgehakt,
       if (!key || fragen.has(key) || !istGekauft(p.datum, key) || nichtKaufen(z.name) || istGrund(z.name, vorrat)) continue;
       const zeile = vorrat.find((v) => normName(v.zutat) === key);
       if (zeile?.seit && zeile.seit >= p.datum) continue; // schon beantwortet
-      fragen.set(key, { key, name: z.name.trim(), rezept: r.titel, datum: p.datum });
+      fragen.set(key, { key, name: z.name.trim(), menge: z.menge ?? '', rezept: r.titel, datum: p.datum });
     }
   }
   return [...fragen.values()];
