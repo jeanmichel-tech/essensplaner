@@ -352,7 +352,7 @@ describe('Vorrat', async () => {
   it('erkennt Grundvorrat', () => {
     expect(grundVonSelbst('Zwiebeln')).toBe(true);
     expect(grundVonSelbst('Knoblauchzehe')).toBe(true);
-    expect(grundVonSelbst('Sesamöl')).toBe(false);
+    expect(grundVonSelbst('Sesamöl')).toBe(true); // hält monatelang, wie Gewürze
     expect(grundVonSelbst('rote Currypaste')).toBe(false);
     expect(grundVonSelbst('Kokosmilch')).toBe(false);
     expect(grundVonSelbst('Baguette')).toBe(false);
@@ -391,7 +391,7 @@ describe('Vorrat Ein- und Mehrzahl', async () => {
   it('fasst Varianten unter einem Begriff zusammen', async () => {
     const { standardBegriff } = await import('../src/vorrat.js');
     const rezepte = [{ zutaten: ['Knoblauch', 'Knoblauchzehen', 'rote Zwiebeln', 'Zwiebel', 'Basmati-Reis', 'Sushi Reis', 'Reis, parboiled', 'Frühlingszwiebeln', 'Reisessig', 'Kokosmilch', 'weißer Pfeffer, gemahlen', 'Cayenne-Pfeffer, gemahlen', 'Gewürzpaste für Gemüsebrühe, selbst gemacht', 'Eigelb'].map((name) => ({ name })) }];
-    expect(grundvorrat([], rezepte).map((g) => g.zutat)).toEqual(['Brühe', 'Cayennepfeffer', 'Knoblauch', 'Pfeffer', 'Reis', 'Zwiebeln']);
+    expect(grundvorrat([], rezepte).map((g) => g.zutat)).toEqual(['Brühe', 'Cayennepfeffer', 'Knoblauch', 'Pfeffer', 'Reis', 'Reisessig', 'Zwiebeln']);
     expect(standardBegriff('Frühlingszwiebeln')).toBe(null);
     expect(standardBegriff('getrocknete Tomaten, in Öl')).toBe(null);
     expect(standardBegriff('neutrales Speiseöl')).toBe('Öl');
@@ -535,7 +535,7 @@ describe('Einkaufsliste über alle Wochen', () => {
   });
   it('leerer Grundvorrat steht drauf, auch ohne geplantes Rezept', () => {
     const l = gesamtListe({ ...basis, wochenplan: [], vorrat: [{ zutat: 'Knoblauch', status: 'leer' }] });
-    expect(l.nachkaufen).toEqual([{ zutat: 'Knoblauch', rezepte: [] }]);
+    expect(l.nachkaufen).toEqual([{ zutat: 'Knoblauch', neu: false, rezepte: [] }]);
     const mit = gesamtListe({ ...basis, vorrat: [{ zutat: 'Knoblauch', status: 'leer' }] });
     expect(mit.nachkaufen[0].rezepte).toEqual(['Pasta', 'Curry']);
     expect(mit.offen.some((e) => e.name === 'Knoblauch')).toBe(false); // nicht doppelt
@@ -809,5 +809,31 @@ describe('Reste mit Menge', () => {
   it('ohne Menge wie bisher: gilt als da', () => {
     const { liste } = einkaufsliste([rezept], [{ zutat: 'Sahne', status: 'da' }]);
     expect(liste.some((e) => e.key === 'sahne')).toBe(false);
+  });
+});
+
+describe('Gewürze', () => {
+  it('erkennt Gewürze, aber keine frischen Kräuter', async () => {
+    const { istGewuerz } = await import('../src/vorrat.js');
+    for (const n of ['Garam Masala', 'Koriander, gemahlen', 'Ingwerpulver', 'Thymian, getrocknet', 'Gyrosgewürz', 'Kardamomkapseln', 'Fischsauce']) expect(istGewuerz(n), n).toBe(true);
+    for (const n of ['Koriander', 'Ingwer', 'Thymian', 'Paprika', 'Chili', 'Sahne', 'Tomatenmark', 'Äpfel']) expect(istGewuerz(n), n).toBe(false);
+  });
+  it('fragt Gewürze nie als Rest ab, Sahne und Tomatenmark schon', async () => {
+    const { vielleichtUebrig } = await import('../src/vorrat.js');
+    const rezepte = [{ id: 'a', titel: 'Curry', zutaten: ['Sahne', 'Tomatenmark', 'Kurkuma', 'Garam Masala', 'Salz'].map((name) => ({ name, menge: '1' })) }];
+    const einkaufAbgehakt = ['sahne', 'tomatenmark', 'kurkuma', 'garam masala', 'salz'].map((zutat) => ({ woche: '2026-12-16', zutat }));
+    const f = vielleichtUebrig({ vorrat: [], rezepte, wochenplan: [{ datum: '2026-12-16', rezept_id: 'a' }], einkaufAbgehakt, heute: '2026-12-17' });
+    expect(f.map((x) => x.name)).toEqual(['Sahne', 'Tomatenmark']);
+  });
+  it('unbekanntes Gewürz steht einmal auf der Liste, nach dem Abhaken nicht mehr', () => {
+    const rezepte = [{ id: 'a', titel: 'Curry', portionen: 2, zutaten: [{ name: 'Garam Masala', menge: '1 TL' }, { name: 'Kurkuma', menge: '1 TL' }, { name: 'Salz', menge: '1 TL' }] }];
+    const args = { wochenplan: [{ datum: '2026-12-18', rezept_id: 'a' }], rezepte, abgehakt: [], heute: '2026-12-17' };
+    const vorher = gesamtListe({ ...args, vorrat: [] });
+    expect(vorher.nachkaufen.map((g) => g.zutat).sort()).toEqual(['Garam Masala', 'Kurkuma']);
+    expect(vorher.nachkaufen.every((g) => g.neu)).toBe(true);
+    expect(vorher.offen.some((e) => /garam|kurkuma/i.test(e.name))).toBe(false);
+    const nachher = gesamtListe({ ...args, vorrat: [{ zutat: 'Garam Masala', status: 'da' }, { zutat: 'Kurkuma', status: 'da' }] });
+    expect(nachher.nachkaufen).toEqual([]);
+    expect(gesamtListe({ ...args, wochenplan: [], vorrat: [] }).nachkaufen).toEqual([]); // ohne geplanten Abend nichts
   });
 });

@@ -33,7 +33,7 @@ export default function einkauf(el, ctx) {
   const zeileVon = (begriff) => daten.vorrat.find((v) => normName(v.zutat) === normName(begriff));
   const wiederDa = (g) => {
     ctx.aendern('vorrat', { zutat: zeileVon(g.zutat)?.zutat ?? g.zutat, status: 'da', seit: tag });
-    toast(`${g.zutat} ist wieder im Vorrat.`, 'ok');
+    toast(g.neu ? `${g.zutat} steht jetzt im Vorrat. Ist es leer, dort antippen.` : `${g.zutat} ist wieder im Vorrat.`, 'ok');
   };
 
   const zeile = ({ name, detail, an, umschalten, marke, weg }) => h('li', { class: weg ? 'mit-weg' : null },
@@ -66,8 +66,10 @@ export default function einkauf(el, ctx) {
   });
   const nachkaufZeile = (g) => zeile({
     name: g.zutat,
-    detail: g.rezepte.length ? `für ${g.rezepte.join(', ')}` : 'aus dem Vorrat',
-    marke: 'leer',
+    detail: g.neu
+      ? `für ${g.rezepte.join(', ')} · einmal abhaken, dann steht es im Vorrat`
+      : g.rezepte.length ? `für ${g.rezepte.join(', ')}` : 'aus dem Vorrat',
+    marke: g.neu ? 'neu' : 'leer',
     an: false,
     umschalten: () => wiederDa(g),
   });
@@ -140,7 +142,7 @@ export default function einkauf(el, ctx) {
         : [h('li', { class: 'einkauf-leer' }, 'Alles da.')],
       { schluessel: `abend-${a.datum}` },
     ));
-    if (l.nachkaufen.length) gruppen.unshift(ordner('Vorrat nachkaufen', l.nachkaufen.length, l.nachkaufen.map(nachkaufZeile)));
+    if (l.nachkaufen.length) gruppen.unshift(ordner(l.nachkaufen.some((g) => !g.neu) ? 'Vorrat nachkaufen' : 'Gewürze & Vorrat', l.nachkaufen.length, l.nachkaufen.map(nachkaufZeile)));
     if (extraOffen.length || extraWagen.length) gruppen.unshift(ordner('Notiert', extraOffen.length, [...extraOffen, ...extraWagen].map(extraZeile)));
     el.append(h('div', { class: 'ordner-liste' }, gruppen));
   }

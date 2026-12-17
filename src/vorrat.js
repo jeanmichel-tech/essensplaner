@@ -33,7 +33,6 @@ export const GRUNDVORRAT = [
   ['Milch', wort('milch')],
   ['Butter', wort('butter')],
   ['Eier', wort('ei', 'eier')],
-  ['Tomatenmark', wort('tomatenmark')],
   ['Senf', wort('senf', 'dijonsenf')],
   ['Ketchup', wort('ketchup')],
   ['Sojasauce', wort('sojasauce', 'sojasoße', 'sojasosse')],
@@ -52,6 +51,36 @@ export const GRUNDVORRAT = [
   ['Lorbeer', anfang('lorbeer')],
 ];
 
+// ── Gewürze und lange Haltbares ──────────────────────────
+// Werden nie als Rest abgefragt. Ob ihr sie habt, weiß die App erst, wenn ihr sie einmal
+// abgehakt habt: bis dahin stehen sie (wenn ein geplantes Rezept sie braucht) auf der Einkaufsliste.
+
+/** Sammelbegriffe aus GRUNDVORRAT, die erst bestätigt werden müssen */
+const GEWUERZ_BEGRIFFE = new Set(['Cayennepfeffer', 'Paprikapulver', 'Curry', 'Kreuzkümmel', 'Kümmel', 'Muskat', 'Zimt', 'Kurkuma', 'Oregano', 'Chiliflocken', 'Lorbeer']);
+const IMMER_GEWUERZ = ['garam', 'masala', 'kardamom', 'nelke', 'gewürznelke', 'sternanis', 'piment', 'wacholder', 'safran', 'ras el hanout',
+  'zaatar', "za'atar", 'sumach', 'sumak', 'bockshornklee', 'schwarzkümmel', 'fenchelsamen', 'senfsaat', 'senfkörner', 'koriandersamen',
+  'chilipulver', 'knoblauchpulver', 'knoblauchgranulat', 'zwiebelpulver', 'ingwerpulver', 'vanille', 'kakaopulver', 'majoran',
+  'kräuter der provence', 'italienische kräuter', 'fünf-gewürz', 'five spice', 'zitronenpfeffer', 'tandoori',
+  // Würzsaucen und Co.: halten monatelang
+  'worcester', 'tabasco', 'sriracha', 'fischsauce', 'fischsoße', 'austernsauce', 'austernsoße', 'sambal', 'sesamöl', 'hoisin', 'mirin',
+  'reisessig', 'ahornsirup', 'natron'];
+const KRAUT = ['thymian', 'rosmarin', 'basilikum', 'petersilie', 'dill', 'schnittlauch', 'salbei', 'estragon', 'liebstöckel', 'koriander', 'ingwer', 'chili', 'minze', 'bohnenkraut'];
+
+/** Gewürz oder Würzsauce, die lange hält (frische Kräuter, Ingwer und Chili nicht) */
+export function istGewuerz(name) {
+  const n = normName(name);
+  if (!n) return false;
+  const t = woerter(name);
+  if (IMMER_GEWUERZ.some((w) => n.includes(w))) return true;
+  if (t.some((x) => x.includes('gewürz'))) return true;                     // Gyrosgewürz, Gewürzmischung
+  if (t.some((x) => x.endsWith('pulver') || x === 'gemahlen' || x === 'gemahlener' || x === 'gemahlene')) return true;
+  if (t.some((x) => x === 'getrocknet' || x === 'getrocknete' || x === 'getrockneter' || x === 'gerebelt')) return KRAUT.some((k) => n.includes(k));
+  return false;
+}
+
+/** Gewürz ohne Eintrag im Vorrat: einmal kaufen oder bestätigen */
+const mussBestaetigtWerden = (begriff) => GEWUERZ_BEGRIFFE.has(begriff) || !GRUNDVORRAT.some(([b]) => b === begriff);
+
 /** Ein- und Mehrzahl gleich behandeln (für selbst hinzugefügte Zutaten). */
 export const stamm = (name) => {
   const n = normName(name);
@@ -62,7 +91,9 @@ export const stamm = (name) => {
 export function standardBegriff(name) {
   const n = normName(name);
   const t = woerter(name);
-  return GRUNDVORRAT.find(([, passt]) => passt(t, n))?.[0] ?? null;
+  const fest = GRUNDVORRAT.find(([, passt]) => passt(t, n))?.[0];
+  if (fest) return fest;
+  return istGewuerz(name) ? name.replace(/\s*\([^)]*\)/g, '').trim() : null;
 }
 
 const zeileGenau = (name, vorrat) => vorrat.find((v) => normName(v.zutat) === normName(name));
@@ -81,11 +112,12 @@ export function grundBegriff(name, vorrat) {
 
 export const istGrund = (name, vorrat) => grundBegriff(name, vorrat) != null;
 
-/** Status eines Sammelbegriffs: eigene Zeile, sonst eine alte Zeile einer Variante, sonst „da“. */
+/** Status eines Sammelbegriffs: eigene Zeile, sonst eine alte Zeile einer Variante, sonst „da“ (Gewürze: „unbekannt“). */
+export const istLeer = (status) => status === 'leer' || status === 'fast leer';
 function statusVon(begriff, vorrat) {
   return zeileGenau(begriff, vorrat)?.status
-    ?? vorrat.find((v) => standardBegriff(v.zutat) === begriff)?.status
-    ?? 'da';
+    ?? vorrat.find((v) => normName(standardBegriff(v.zutat) ?? '') === normName(begriff))?.status
+    ?? (mussBestaetigtWerden(begriff) ? 'unbekannt' : 'da');
 }
 
 /** Ist ein Rest noch frisch? Ohne Datum gilt er als alt. */
@@ -126,16 +158,14 @@ export function reste(vorrat, heute) {
 
 /** Grundvorrat, jeder Sammelbegriff einmal: [{zutat, status}] */
 export function grundvorrat(vorrat, rezepte) {
-  const begriffe = new Set();
-  for (const r of rezepte) for (const z of r.zutaten ?? []) {
-    const b = grundBegriff(z.name, vorrat);
-    if (b) begriffe.add(b);
-  }
+  const begriffe = new Map(); // gleiche Begriffe in anderer Schreibweise nur einmal
+  const dazu = (b) => { if (b && !begriffe.has(normName(b))) begriffe.set(normName(b), b); };
   for (const v of vorrat) {
     const b = grundBegriff(v.zutat, vorrat);
-    if (b && (v.basis === true || normName(v.zutat) === normName(b))) begriffe.add(b);
+    if (b && (v.basis === true || normName(v.zutat) === normName(b))) dazu(v.basis === true ? b : v.zutat);
   }
-  return [...begriffe]
+  for (const r of rezepte) for (const z of r.zutaten ?? []) dazu(grundBegriff(z.name, vorrat));
+  return [...begriffe.values()]
     .map((b) => ({ zutat: b, status: statusVon(b, vorrat) }))
     .sort((a, b) => a.zutat.localeCompare(b.zutat, 'de'));
 }

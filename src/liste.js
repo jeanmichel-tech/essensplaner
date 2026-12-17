@@ -4,7 +4,7 @@
 import { einkaufsliste, normName } from './einkauf.js';
 import { HAUSHALT_PERSONEN, personenFuer } from './kueche.js';
 import { nichtKaufen } from './ordnung.js';
-import { grundBegriff, grundvorrat, standardBegriff, wirksamerVorrat } from './vorrat.js';
+import { grundBegriff, grundvorrat, istLeer, standardBegriff, wirksamerVorrat } from './vorrat.js';
 
 /** Schlüssel einer Zeile: Varianten wie „Basmati-Reis“ und „Sushi Reis“ werden eins. */
 export const zeilenKey = (name) => standardBegriff(name)?.toLowerCase() ?? normName(name);
@@ -68,12 +68,16 @@ export function gesamtListe({ wochenplan, rezepte, vorrat, abgehakt, heute }) {
   const mitDaten = (liste, m) => liste.map((e) => ({ ...e, daten: m.get(e.key) ?? [] }));
 
   // Leerer Grundvorrat steht immer drauf, auch ohne geplantes Rezept
+  // Gewürze, von denen die App noch nicht weiß, ob ihr sie habt: nur wenn ein geplanter Abend sie braucht.
   const nachkaufen = grundvorrat(vorrat, rezepte)
-    .filter((g) => g.status !== 'da')
     .map((g) => ({
       zutat: g.zutat,
-      rezepte: [...new Set(abende.filter((a) => (a.rezept.zutaten ?? []).some((z) => grundBegriff(z.name, vorrat) === g.zutat)).map((a) => a.rezept.titel))],
-    }));
+      neu: g.status === 'unbekannt',
+      leer: istLeer(g.status),
+      rezepte: [...new Set(abende.filter((a) => (a.rezept.zutaten ?? []).some((z) => normName(grundBegriff(z.name, vorrat) ?? '') === normName(g.zutat))).map((a) => a.rezept.titel))],
+    }))
+    .filter((g) => g.leer || (g.neu && g.rezepte.length))
+    .map(({ leer, ...g }) => g);
 
   return {
     abende,

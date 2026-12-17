@@ -1373,3 +1373,4 @@ body.mit-weiter-kochen .inhalt { padding-bottom: calc(var(--leiste-hoehe) + env(
 body.mit-weiter-kochen .toast { bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + 90px); }
 @keyframes weiter-kochen-rein { from { opacity: 0; transform: translate(-50%, 16px); } }
 @media (prefers-reduced-motion: reduce) { .weiter-kochen { animation: none; } }
+.chip-vorrat.chip-unbekannt { border-style: dashed; color: var(--leise); background: transparent; }

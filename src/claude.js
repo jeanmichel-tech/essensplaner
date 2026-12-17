@@ -3,7 +3,7 @@ import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './
 import { normName, zahlText, zeileZuZutat } from './einkauf.js';
 import { abneigungen, durchschnitt, istFisch } from './regeln.js';
 import { KUECHEN } from './ordnung.js';
-import { grundvorrat, reste, restText } from './vorrat.js';
+import { grundvorrat, istLeer, reste, restText } from './vorrat.js';
 import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
@@ -121,7 +121,7 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
   z.push(`Mein Wunsch: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   if (mitKontext) {
     const rest = reste(vorrat, heute).map(restText);
-    const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+    const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
     z.push('');
     z.push('Damit nichts doppelt wird:');
     z.push(`- Reste im Vorrat, gern verwenden: ${rest.length ? rest.join(', ') : '–'}`);
@@ -147,7 +147,7 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   const personen = allein ? 1 : HAUSHALT_PERSONEN;
   const fischOk = !!planHeute?.fisch_ok;
   const rest = reste(vorrat, heute);
-  const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+  const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
   const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
   const kuerzlich = [...new Set([
     ...gegessen.filter((g) => { const d = tageZwischen(g.datum, abend); return d >= 0 && d < 7; }).map((g) => titel.get(g.rezept_id)),
@@ -278,7 +278,7 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
 
   z.push('Vorrat:');
   const rest = reste(vorrat, heute).map(restText);
-  const leer = grundvorrat(vorrat, rezepte).filter((g) => g.status !== 'da').map((g) => g.zutat);
+  const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
   z.push(`- Reste, bitte verbrauchen: ${rest.length ? rest.join(', ') : '–'}`);
   z.push(`- Grundvorrat gerade leer: ${leer.length ? leer.join(', ') : '–'}`);
 

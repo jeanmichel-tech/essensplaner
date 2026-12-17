@@ -2,7 +2,7 @@ import { h, knopf, toast } from '../ui.js';
 import { normName } from '../einkauf.js';
 import { heute } from '../datum.js';
 import { nachAbteilung } from '../ordnung.js';
-import { RESTE_TAGE, grundBegriff, grundvorrat, reste, standardBegriff, vielleichtUebrig } from '../vorrat.js';
+import { RESTE_TAGE, grundBegriff, grundvorrat, istLeer, reste, standardBegriff, vielleichtUebrig } from '../vorrat.js';
 import { mengeWahl } from '../uebrig.js';
 
 /**
@@ -20,7 +20,7 @@ export default function vorrat(el, ctx) {
   const fragen = vielleichtUebrig({ ...daten, einkaufAbgehakt: daten.einkauf_abgehakt, heute: tag });
   const frisch = reste(daten.vorrat, tag);
   const grund = grundvorrat(daten.vorrat, daten.rezepte);
-  const leer = grund.filter((g) => g.status !== 'da');
+  const leer = grund.filter((g) => istLeer(g.status));
 
   // 1. Frage nach dem Kochen
   if (fragen.length) {
@@ -75,9 +75,9 @@ export default function vorrat(el, ctx) {
   zustand.ui.offenerVorrat ??= [];
   el.append(
     h('h2', { class: 'zwischentitel' }, 'Grundvorrat'),
-    h('p', { class: 'hinweis' }, 'Ist immer da und kommt nie auf die Einkaufsliste. Tippe an, was leer ist.'),
+    h('p', { class: 'hinweis' }, 'Ist immer da und kommt nie auf die Einkaufsliste. Tippe an, was leer ist. Gestrichelte Gewürze hat noch niemand bestätigt: antippen, wenn ihr sie habt.'),
     h('div', { class: 'ordner-liste' }, nachAbteilung(grund.map((g) => ({ ...g, name: g.zutat }))).map((gruppe) => {
-      const leerZahl = gruppe.eintraege.filter((g) => g.status !== 'da').length;
+      const leerZahl = gruppe.eintraege.filter((g) => istLeer(g.status)).length;
       return h('details', {
         class: 'ordner',
         open: zustand.ui.offenerVorrat.includes(gruppe.name),
@@ -92,9 +92,9 @@ export default function vorrat(el, ctx) {
         ),
         h('div', { class: 'chips ordner-chips' }, gruppe.eintraege.map((g) => h('button', {
           type: 'button',
-          class: 'chip chip-vorrat',
-          'aria-pressed': String(g.status !== 'da'),
-          'aria-label': `${g.zutat}: ${g.status === 'da' ? 'da' : 'leer'}`,
+          class: `chip chip-vorrat${g.status === 'unbekannt' ? ' chip-unbekannt' : ''}`,
+          'aria-pressed': String(istLeer(g.status)),
+          'aria-label': `${g.zutat}: ${g.status === 'da' ? 'da' : g.status === 'unbekannt' ? 'noch nicht bestätigt, antippen wenn da' : 'leer'}`,
           onclick: () => setze(g.zutat, { status: g.status === 'da' ? 'leer' : 'da', seit: tag }),
         }, g.zutat))),
       );
