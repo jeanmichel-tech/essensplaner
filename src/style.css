@@ -1279,3 +1279,9 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
 
 /* Kochmodus: kein Nachfedern über den Rand hinaus */
 html:has(.ansicht-kochen), body:has(.ansicht-kochen) { overscroll-behavior-y: none; }
+
+/* Bewertung direkt am Ende des Kochmodus */
+.koch-bewertung { text-align: left; margin: 6px 0 4px; }
+.koch-bewertung .abschnitt { margin: 0; }
+.koch-bewertung .sterne-wahl { justify-content: center; }
+.koch-bewertung .meine-kopf { text-align: center; }

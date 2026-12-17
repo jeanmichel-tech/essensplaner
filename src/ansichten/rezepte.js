@@ -215,7 +215,7 @@ export function tagKi(el, ctx) {
 
 // ── Detail ─────────────────────────────────────────────────
 
-function bewertungsBereich(rezept, ctx) {
+export function bewertungsBereich(rezept, ctx, { titel = 'Bewertungen' } = {}) {
   const name = ich();
   const alle = ctx.daten.bewertungen.filter((b) => b.rezept_id === rezept.id).sort((a, b) => a.person.localeCompare(b.person, 'de'));
 
@@ -227,7 +227,7 @@ function bewertungsBereich(rezept, ctx) {
   if (!name) {
     const bekannt = alle.map((b) => b.person);
     return h('section', { class: 'abschnitt' },
-      h('h2', {}, 'Bewertungen'),
+      titel ? h('h2', {}, titel) : null,
       andere.length ? h('ul', { class: 'bewertungen' }, andere) : null,
       h('p', { class: 'hinweis' }, 'Wer bist du? Einmal pro Handy, damit eure Bewertungen getrennt bleiben.'),
       personWahl(bekannt, () => ctx.render()),
@@ -257,7 +257,7 @@ function bewertungsBereich(rezept, ctx) {
   const notiz = h('textarea', { class: 'textfeld', rows: 2, placeholder: 'Notiz, z. B. „mehr Knoblauch“', value: meine?.notiz ?? '' });
 
   return h('section', { class: 'abschnitt' },
-    h('h2', {}, 'Bewertungen'),
+    titel ? h('h2', {}, titel) : null,
     andere.length ? h('ul', { class: 'bewertungen' }, andere) : null,
     h('div', { class: 'meine-bewertung' },
       h('p', { class: 'meine-kopf' }, `Deine Bewertung, ${name}`),

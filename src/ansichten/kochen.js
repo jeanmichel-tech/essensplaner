@@ -3,7 +3,7 @@ import { h, icon, knopf, personenWahl, toast } from '../ui.js';
 import { skaliereMenge } from '../einkauf.js';
 import { schrittKopf, schrittTeile, timerAus } from '../kochen.js';
 import { heute } from '../datum.js';
-import { gewaehltePersonen, grundPortionen, schrittInhalt } from './rezepte.js';
+import { gewaehltePersonen, grundPortionen, schrittInhalt, bewertungsBereich } from './rezepte.js';
 import { fotoWaehlen, istEigenesFoto } from '../foto.js';
 
 // ── Timer (laufen weiter, auch wenn man die Ansicht wechselt) ──
@@ -154,6 +154,7 @@ export default function kochModus(el, ctx) {
       h('p', { class: 'koch-nummer' }, 'Geschafft'),
       h('h2', { class: 'koch-ueberschrift' }, 'Guten Appetit!'),
       h('p', {}, 'Wie war’s? Die Bewertung hilft bei den nächsten Vorschlägen.'),
+      h('div', { class: 'koch-bewertung' }, bewertungsBereich(rezept, ctx, { titel: null })),
       h('div', { class: 'koch-foto-frage' },
         h('p', {}, istEigenesFoto(rezept) ? 'Sieht’s heute besser aus als auf dem alten Foto?' : 'Sieht gut aus? Mach ein Foto, dann erkennt ihr das Gericht später in der Liste.'),
         knopf(istEigenesFoto(rezept) ? 'Neues Foto machen' : 'Foto machen', () => fotoWaehlen(rezept, ctx.render), 'zweit'),
@@ -164,7 +165,6 @@ export default function kochModus(el, ctx) {
           ctx.aendern('gegessen', { id: crypto.randomUUID(), datum: heute(), rezept_id: rezept.id });
           toast('Im Log eingetragen.', 'ok');
         }, schonEingetragen ? 'erledigt' : 'primaer'),
-        knopf('Jetzt bewerten', () => ctx.navigiere('rezept', rezept.id, { ersetzen: true }), 'zweit'),
       ),
     );
   }
