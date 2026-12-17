@@ -84,6 +84,9 @@ async function wachHalten() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && wachhalter?.released) { wachhalter = null; wachHalten(); }
 });
+/** Laufende Timer, für den Knopf „Zurück zum Kochen“ auf anderen Seiten */
+export const laufendeTimer = () => timer.filter((t) => !t.fertig || Date.now() - t.ende < 60000);
+
 export function kochenVerlassen() {
   wachhalter?.release?.().catch(() => {});
   wachhalter = null;
@@ -164,6 +167,7 @@ export default function kochModus(el, ctx) {
         knopf(schonEingetragen ? '✓ Heute als gegessen eingetragen' : 'Heute als gegessen eintragen', () => {
           if (schonEingetragen) return;
           ctx.aendern('gegessen', { id: crypto.randomUUID(), datum: heute(), rezept_id: rezept.id });
+          k.beendet = true; // kein „Zurück zum Kochen“ mehr auf anderen Seiten
           toast('Im Log eingetragen.', 'ok');
           uebrigFragen(ctx, heute());
         }, schonEingetragen ? 'erledigt' : 'primaer'),

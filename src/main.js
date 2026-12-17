@@ -18,7 +18,7 @@ import { willkommen } from './willkommen.js';
 import nachrichtenSeite from './ansichten/nachrichten.js';
 import { neueNachrichtenZeigen } from './nachrichten.js';
 import { ziehenZumAktualisieren, wellenTonVorladen } from './aktualisieren.js';
-import kochModus, { kochenVerlassen } from './ansichten/kochen.js';
+import kochModus, { kochenVerlassen, laufendeTimer } from './ansichten/kochen.js';
 
 const TABS = [
   ['woche', 'Woche'],
@@ -233,6 +233,31 @@ function vorratZeichen() {
   return n ? h('span', { class: 'leiste-zeichen', 'aria-label': `${n} Fragen` }, String(n)) : null;
 }
 
+/** Läuft ein Kochvorgang und man ist auf einer anderen Seite: Knopf zurück zum aktuellen Schritt */
+function weiterKochen() {
+  const k = zustand.ui.kochen;
+  if (!k || k.beendet || zustand.ansicht === 'kochen') return null;
+  const r = db.daten.rezepte.find((x) => x.id === k.id);
+  if (!r) return null;
+  const zahl = r.schritte?.length ?? 0;
+  const stand = k.schritt === 0 ? 'Bereitlegen' : k.schritt > zahl ? 'Fertig' : `Schritt ${k.schritt} von ${zahl}`;
+  const t = laufendeTimer()[0];
+  return h('div', { class: 'weiter-kochen' },
+    h('button', { type: 'button', class: 'weiter-kochen-knopf', onclick: () => navigiere('kochen', k.id) },
+      h('span', { class: 'weiter-kochen-symbol' }, icon('kochen', 22)),
+      h('span', { class: 'weiter-kochen-text' },
+        h('strong', {}, 'Zurück zum Kochen'),
+        h('span', {}, `${r.titel} · ${stand}`),
+      ),
+      t ? h('span', { class: 'weiter-kochen-timer', 'data-timer': String(t.id), 'aria-label': `Timer ${t.name}` }) : null,
+    ),
+    h('button', {
+      type: 'button', class: 'weiter-kochen-zu', 'aria-label': 'Kochen beenden',
+      onclick: () => { zustand.ui.kochen = null; render(); },
+    }, '×'),
+  );
+}
+
 function render() {
   const def = ANSICHTEN[zustand.ansicht] ?? ANSICHTEN.woche;
   if (zustand.ansicht !== 'kochen') kochenVerlassen();
@@ -259,9 +284,11 @@ function render() {
     kopf(def),
     db.demoModus ? h('p', { class: 'demo-hinweis' }, 'Demo: Daten bleiben nur auf diesem Gerät.') : null,
     inhalt,
+    weiterKochen(),
     def.ohneLeiste ? null : leiste(zustand.param?.modus === 'rezepte' ? 'rezepte' : def.tab ?? zustand.ansicht),
   ].filter(Boolean));
   document.body.classList.toggle('ohne-leiste', !!def.ohneLeiste);
+  document.body.classList.toggle('mit-weiter-kochen', !!app.querySelector('.weiter-kochen'));
 }
 
 // ── Abgleich mit dem anderen Handy ─────────────────────────
