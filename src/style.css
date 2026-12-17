@@ -1285,3 +1285,10 @@ html:has(.ansicht-kochen), body:has(.ansicht-kochen) { overscroll-behavior-y: no
 .koch-bewertung .abschnitt { margin: 0; }
 .koch-bewertung .sterne-wahl { justify-content: center; }
 .koch-bewertung .meine-kopf { text-align: center; }
+
+/* Gleich nach „gegessen“: Noch was übrig? */
+.uebrig-fenster .frage-liste { margin-bottom: 14px; }
+.uebrig-fenster .frage-knoepfe .segment-knopf.ja { background: var(--palme); border-color: var(--palme); color: #fff; }
+.uebrig-fenster .frage-knoepfe .segment-knopf:not(.ja) { background: var(--muschel); border-color: var(--linie); color: var(--tinte); }
+.uebrig-fenster .frage-knoepfe .segment-knopf.nein { background: var(--leise); border-color: var(--leise); color: #fff; }
+.uebrig-fenster > .knopf-leise { width: 100%; }

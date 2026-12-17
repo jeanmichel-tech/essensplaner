@@ -5,6 +5,7 @@ import { schrittKopf, schrittTeile, timerAus } from '../kochen.js';
 import { heute } from '../datum.js';
 import { gewaehltePersonen, grundPortionen, schrittInhalt, bewertungsBereich } from './rezepte.js';
 import { fotoWaehlen, istEigenesFoto } from '../foto.js';
+import { uebrigFragen } from '../uebrig.js';
 
 // ── Timer (laufen weiter, auch wenn man die Ansicht wechselt) ──
 
@@ -164,6 +165,7 @@ export default function kochModus(el, ctx) {
           if (schonEingetragen) return;
           ctx.aendern('gegessen', { id: crypto.randomUUID(), datum: heute(), rezept_id: rezept.id });
           toast('Im Log eingetragen.', 'ok');
+          uebrigFragen(ctx, heute());
         }, schonEingetragen ? 'erledigt' : 'primaer'),
       ),
     );

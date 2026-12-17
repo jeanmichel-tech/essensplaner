@@ -4,6 +4,7 @@ import { heute, kurzDatum, kw, plusTage, wocheTage, wochenStart, wochentagName }
 import { abneigungen, durchschnitt, istFisch, magNichtIn, magNichtText, vorschlag, wocheWuerfeln } from '../regeln.js';
 import { exportText } from '../claude.js';
 import { abendBild } from '../foto.js';
+import { uebrigFragen } from '../uebrig.js';
 
 export function wochenNav(ctx) {
   const start = ctx.zustand.woche;
@@ -78,7 +79,10 @@ export default function woche(el, ctx) {
   function gegessenUmschalten(datum, rezept) {
     const eintrag = daten.gegessen.find((g) => g.datum === datum && g.rezept_id === rezept.id);
     if (eintrag) ctx.entfernen('gegessen', { id: eintrag.id });
-    else ctx.aendern('gegessen', { id: crypto.randomUUID(), datum, rezept_id: rezept.id });
+    else {
+      ctx.aendern('gegessen', { id: crypto.randomUUID(), datum, rezept_id: rezept.id });
+      uebrigFragen(ctx, datum);
+    }
   }
 
   /** Rezept selbst aussuchen: auf der Rezepte-Seite, nach Küche sortiert. */
