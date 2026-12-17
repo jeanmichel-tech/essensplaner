@@ -1276,3 +1276,6 @@ label.person-fisch-titel { display: block; margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .stern.funkelt, .alles-im-wagen { animation: none; }
 }
+
+/* Kochmodus: kein Nachfedern über den Rand hinaus */
+html:has(.ansicht-kochen), body:has(.ansicht-kochen) { overscroll-behavior-y: none; }

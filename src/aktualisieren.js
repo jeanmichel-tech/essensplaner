@@ -35,7 +35,8 @@ export function ziehenZumAktualisieren(aktualisieren) {
   addEventListener('touchstart', (e) => {
     start = null;
     if (laeuft || window.scrollY > 0 || e.touches.length > 1) return;
-    if (document.querySelector('dialog[open]') || e.target.closest?.('textarea, input, select, .ansicht-kochen')) return;
+    // Nicht im Kochmodus (dort wird geblättert) und nicht in Feldern oder Fenstern
+    if (document.querySelector('dialog[open], .ansicht-kochen') || e.target.closest?.('textarea, input, select')) return;
     start = e.touches[0].clientY;
     weg = 0;
     kopfUnten = document.querySelector('.kopf')?.getBoundingClientRect().bottom ?? 60;

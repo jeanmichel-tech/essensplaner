@@ -51,7 +51,11 @@ export default function einkauf(el, ctx) {
     name: x.name,
     detail: [x.menge, x.von && x.von !== ich() ? `notiert von ${x.von}` : null].filter(Boolean).join(', '),
     an: !!x.gekauft_am,
-    umschalten: () => ctx.aendern('einkauf_extra', { ...x, gekauft_am: x.gekauft_am ? null : new Date().toISOString() }),
+    // Nur die Spalten der Tabelle schicken (in der Bereich-Ansicht hängt intern noch „art“ dran)
+    umschalten: () => ctx.aendern('einkauf_extra', {
+      id: x.id, name: x.name, menge: x.menge ?? '', von: x.von ?? null, erstellt_am: x.erstellt_am,
+      gekauft_am: x.gekauft_am ? null : new Date().toISOString(),
+    }),
     weg: x.gekauft_am ? null : () => ctx.entfernen('einkauf_extra', { id: x.id }),
   });
   const zutatZeile = (e, an) => zeile({

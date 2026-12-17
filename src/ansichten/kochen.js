@@ -169,14 +169,18 @@ export default function kochModus(el, ctx) {
     );
   }
 
-  // Wischen: links = weiter, rechts = zurück
-  let startX = null;
-  inhalt.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  // Wischen: links = weiter, rechts = zurück. Nur bei deutlich waagerechtem Wischen,
+  // damit Scrollen nach oben oder unten nie eine Seite umblättert.
+  let start = null;
+  inhalt.addEventListener('touchstart', (e) => {
+    start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
   inhalt.addEventListener('touchend', (e) => {
-    if (startX == null) return;
-    const dx = e.changedTouches[0].clientX - startX;
-    startX = null;
-    if (Math.abs(dx) > 70) gehe(k.schritt + (dx < 0 ? 1 : -1));
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > 80 && Math.abs(dx) > 2.5 * Math.abs(dy)) gehe(k.schritt + (dx < 0 ? 1 : -1));
   });
 
   el.append(
