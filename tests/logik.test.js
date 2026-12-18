@@ -858,3 +858,19 @@ describe('Abwechslung und Reste', () => {
     expect(t).toContain('Noch da und hält eine Weile');
   });
 });
+
+describe('Koch-Regeln aus Erfahrung', () => {
+  it('stehen in jedem Prompt, der Rezepte schreibt', async () => {
+    const c = await import('../src/claude.js');
+    const r = { id: 'a', titel: 'Pasta', portionen: 2, dauer_min: 20, geraete: ['Topf'], tags: ['italienisch'], zutaten: [{ name: 'Nudeln', menge: '200 g' }], schritte: ['Kochen (ca. 10 Min.): los'] };
+    const texte = [
+      c.einzelRezeptText({ wunsch: 'Pizza', heute: '2026-12-18' }),
+      c.heuteText({ rezepte: [r], bewertungen: [], gegessen: [], vorrat: [], heute: '2026-12-18' }),
+      c.umschreibText(r, 'mehr Soße'),
+    ];
+    for (const t of texte) {
+      expect(t).toContain('Soße großzügig bemessen');
+      expect(t).toContain('was genau hinein kommt');
+    }
+  });
+});

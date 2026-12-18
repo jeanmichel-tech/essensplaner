@@ -5,7 +5,7 @@ import { abneigungen, durchschnitt, istFisch } from './regeln.js';
 import { KUECHEN } from './ordnung.js';
 import { grundvorrat, istGrund, istLeer, restDringend, reste, restText } from './vorrat.js';
 import { nichtKaufen } from './ordnung.js';
-import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
+import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN, KOCH_REGELN } from './kueche.js';
 
 const LOG_TAGE = 30;
 
@@ -29,6 +29,7 @@ function rezeptRegeln() {
     `- Mengen für ${HAUSHALT_PERSONEN} Personen. Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stückzahl).`,
     '- Kommt eine Zutat mehrfach vor (z. B. Salz für die Soße und fürs Nudelwasser), schreib den Zweck in Klammern dazu: „Salz (für das Nudelwasser)“, „Wasser (für die Soße)“. So ordnet die App jede Menge dem richtigen Schritt zu.',
     '- Jeder Schritt beginnt mit einer kurzen Überschrift und Zeit, z. B. „Reis im Thermomix (ca. 20 Min.): …“. Zeiten als „12 Min.“ schreiben, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.',
+    ...KOCH_REGELN.map((r) => `- ${r}`),
     '- Thermomix-Schritte mit Zeit, Temperatur und Stufe oder mit dem Cookidoo-Programm. Sag im Schritt, was nebenher läuft und was wir parallel in Pfanne oder Ofen machen.',
     '- Ist es ein Cookidoo-Rezept, schreib bei "quelle" „Cookidoo: “ und den Namen. Erfinde keine Links.',
     `- Bei "geraete" nur: ${GERAETE.join(', ')}.`,
@@ -110,6 +111,7 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
   z.push(`- Der erste Eintrag in "tags" ist genau eine dieser Küchen: ${KUECHE_TAGS.join(', ')}. Danach gern weitere Tags wie schnell oder vegetarisch.`);
   z.push('- Zeiten in den Schritten als „12 Min.“ schreiben, daraus macht die App beim Kochen Timer.');
   z.push('- Mengen musst du im Schritt nicht wiederholen.');
+  for (const r of KOCH_REGELN) z.push(`- ${r}`);
   z.push('- Kommt eine Zutat mehrfach vor (z. B. Salz für die Soße und fürs Nudelwasser), schreib den Zweck in Klammern dazu: „Salz (für das Nudelwasser)“, „Wasser (für die Soße)“. So ordnet die App jede Menge dem richtigen Schritt zu.');
   z.push('');
   z.push('Format:');
@@ -224,6 +226,7 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   z.push('- Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück).');
   z.push('- Kommt eine Zutat mehrfach vor (z. B. Salz für die Soße und fürs Nudelwasser), schreib den Zweck in Klammern dazu: „Salz (für das Nudelwasser)“, „Wasser (für die Soße)“. So ordnet die App jede Menge dem richtigen Schritt zu.');
   z.push('- Jeder Schritt beginnt mit einer Überschrift und Zeit, z. B. „Gemüse anbraten (ca. 8 Min.): …“. Zeiten als „12 Min.“, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.');
+  for (const r of KOCH_REGELN) z.push(`- ${r}`);
   z.push('- "bild" und "quelle" weglassen.');
   z.push('');
   z.push('Format:');
@@ -573,6 +576,8 @@ export function umschreibText(rezept, wunsch) {
   z.push('- Jede Zutat mit Menge und Einheit (g, ml, EL, TL oder Stück).');
   z.push('- Kommt eine Zutat mehrfach vor (z. B. Salz für die Soße und fürs Nudelwasser), schreib den Zweck in Klammern dazu: „Salz (für das Nudelwasser)“, „Wasser (für die Soße)“. So ordnet die App jede Menge dem richtigen Schritt zu.');
   z.push('- Jeder Schritt beginnt mit einer Überschrift und Zeit, z. B. „Nudeln kochen (ca. 10 Min.): …“. Zeiten als „12 Min.“, daraus macht die App Timer. Mengen musst du im Schritt nicht wiederholen.');
+  z.push('- Für alles, was du änderst oder neu schreibst, gilt außerdem (den Rest nur anfassen, wenn ich es sage):');
+  for (const r of KOCH_REGELN) z.push(`  - ${r}`);
   z.push('');
   z.push('Unser Rezept:');
   z.push(JSON.stringify({ rezept: rezeptFuerKi(rezept) }, null, 1));
