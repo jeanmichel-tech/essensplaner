@@ -129,7 +129,7 @@ describe('Plan von Claude', () => {
     expect(text).toContain('Spaghetti Bolognese');
     expect(text).toContain('Anna: 4 „lecker“');
     expect(text).toContain('Sa 5.12.: Ofengemüse');
-    expect(text).toContain('- Reste, bitte verbrauchen: Sahne');
+    expect(text).toContain('Noch da und hält eine Weile (Tiefkühl, Sahne, Kartoffeln, Käse …): Sahne');
     expect(text).not.toContain('Lachs');
   });
 });
@@ -476,7 +476,7 @@ describe('Prompt für ein Rezept', () => {
   it('schickt mit Häkchen Vorrat und Rezeptnamen mit', () => {
     const t = einzelRezeptText({ wunsch: 'Curry', mitKontext: true, rezepte, vorrat, heute: '2026-12-15' });
     expect(t).toContain('Spaghetti Bolognese');
-    expect(t).toContain('Reste im Vorrat, gern verwenden: Sahne');
+    expect(t).toContain('Reste im Vorrat, gern verwenden, wenn es passt: Sahne');
   });
 });
 
@@ -557,7 +557,9 @@ describe('Prompt: Was koche ich heute?', () => {
   it('verbraucht Reste, meidet Kürzliches, iteriert bis zur Auswahl', () => {
     const t = heuteText(basis);
     expect(t).toContain('Dienstag, 15.12.');
-    expect(t).toContain('Zuerst die Reste verbrauchen, die weg müssen: Sahne');
+    expect(t).toContain('Noch da und hält eine Weile (Tiefkühl, Sahne, Kartoffeln, Käse …): Sahne');
+    expect(t).toContain('Höchstens ein Vorschlag darf sich um die Reste drehen');
+    expect(t).toContain('Abwechslung ist uns sehr wichtig');
     expect(t).toContain('gerade leer: Zwiebeln');
     expect(t).toContain('gerade erst hatten oder diese Woche geplant ist: Curry');
     expect(t).toContain('besonders, als Hinweis auf unseren Geschmack: Pasta');
@@ -835,5 +837,24 @@ describe('Gewürze', () => {
     const nachher = gesamtListe({ ...args, vorrat: [{ zutat: 'Garam Masala', status: 'da' }, { zutat: 'Kurkuma', status: 'da' }] });
     expect(nachher.nachkaufen).toEqual([]);
     expect(gesamtListe({ ...args, wochenplan: [], vorrat: [] }).nachkaufen).toEqual([]); // ohne geplanten Abend nichts
+  });
+});
+
+describe('Abwechslung und Reste', () => {
+  it('trennt dringende Reste von haltbaren', async () => {
+    const { restDringend } = await import('../src/vorrat.js');
+    expect(restDringend({ zutat: 'Hähnchenbrust' })).toBe(true);
+    expect(restDringend({ zutat: 'Basilikum' })).toBe(true);
+    expect(restDringend({ zutat: 'Sahne' })).toBe(false);
+    expect(restDringend({ zutat: 'Kartoffeln' })).toBe(false);
+    expect(restDringend({ zutat: 'Blattspinat' })).toBe(false);
+    expect(restDringend({ zutat: 'TK-Hähnchen' })).toBe(false);
+  });
+  it('nennt die letzten Abende mit Hauptzutaten', () => {
+    const rezepte = [{ id: 's', titel: 'Spinat-Kartoffel-Gratin', zutaten: [{ name: 'Blattspinat', menge: '300 g' }, { name: 'Kartoffeln', menge: '500 g' }, { name: 'Sahne', menge: '200 ml' }, { name: 'Salz', menge: '1 TL' }] }];
+    const t = heuteText({ rezepte, bewertungen: [], gegessen: [{ datum: '2026-12-17', rezept_id: 's' }], vorrat: [{ zutat: 'Blattspinat', status: 'da', seit: '2026-12-17' }], wochenplan: [], heute: '2026-12-18' });
+    expect(t).toContain('Die letzten Abende gab es: Do: Spinat-Kartoffel-Gratin (Blattspinat, Kartoffeln, Sahne)');
+    expect(t).not.toContain('Reste, die bald weg müssen');
+    expect(t).toContain('Noch da und hält eine Weile');
   });
 });

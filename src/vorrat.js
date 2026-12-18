@@ -1,6 +1,6 @@
 // Vorrat-Logik: Grundvorrat (immer da, bis jemand „leer“ sagt) und Reste (verfallen nach ein paar Tagen).
 import { normName } from './einkauf.js';
-import { nichtKaufen } from './ordnung.js';
+import { abteilungVon, nichtKaufen } from './ordnung.js';
 import { tageZwischen } from './datum.js';
 
 /** So lange gelten Reste als da. Danach sind sie verbraucht oder weg. */
@@ -154,6 +154,20 @@ export function reste(vorrat, heute) {
     .filter((v) => v.status === 'da' && v.basis == null && !standardBegriff(v.zutat) && frisch(v, heute))
     .map((v) => ({ ...v, tage: tageZwischen(v.seit, heute) }))
     .sort((a, b) => a.zutat.localeCompare(b.zutat, 'de'));
+}
+
+// ── Wie dringend muss ein Rest weg? ──────────────────────
+// Nur wirklich Verderbliches drängt (frisches Fleisch, Kräuter, Salat, Pilze …).
+// Sahne, Kartoffeln, Käse, Gemüse und alles aus der Tiefkühlung halten noch eine Weile.
+const DRINGEND = ['hack', 'hähnchen', 'huhn', 'hühner', 'pute', 'rind', 'schwein', 'kalb', 'lamm', 'fleisch', 'geschnetzelt', 'steak', 'schnitzel',
+  'filet', 'lachs', 'fisch', 'garnele', 'salat', 'rucola', 'feldsalat', 'basilikum', 'petersilie', 'koriander', 'schnittlauch', 'minze', 'dill',
+  'kräuter', 'pilz', 'champignon', 'pfifferling', 'avocado', 'beere', 'himbeer', 'erdbeer', 'sprossen', 'mozzarella', 'burrata', 'frühlingszwiebel', 'lauchzwiebel'];
+const TIEFKUEHL = /\b(tk|tiefkühl\w*|tiefgekühlt\w*|tiefgefroren\w*|gefroren\w*)\b/;
+
+export function restDringend(rest) {
+  const n = normName(rest.zutat);
+  if (TIEFKUEHL.test(n) || abteilungVon(rest.zutat) === 'Tiefkühl') return false;
+  return DRINGEND.some((w) => n.includes(w));
 }
 
 /** Grundvorrat, jeder Sammelbegriff einmal: [{zutat, status}] */

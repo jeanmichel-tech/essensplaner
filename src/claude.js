@@ -3,7 +3,8 @@ import { WOCHENTAGE, kurzDatum, plusTage, wochentagName, tageZwischen } from './
 import { normName, zahlText, zeileZuZutat } from './einkauf.js';
 import { abneigungen, durchschnitt, istFisch } from './regeln.js';
 import { KUECHEN } from './ordnung.js';
-import { grundvorrat, istLeer, reste, restText } from './vorrat.js';
+import { grundvorrat, istGrund, istLeer, restDringend, reste, restText } from './vorrat.js';
+import { nichtKaufen } from './ordnung.js';
 import { GERAETE, GEWOHNHEITEN, HAUSHALT_PERSONEN } from './kueche.js';
 
 const LOG_TAGE = 30;
@@ -124,11 +125,44 @@ export function einzelRezeptText({ wunsch, mitKontext = false, rezepte = [], vor
     const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
     z.push('');
     z.push('Damit nichts doppelt wird:');
-    z.push(`- Reste im Vorrat, gern verwenden: ${rest.length ? rest.join(', ') : '–'}`);
+    z.push(`- Reste im Vorrat, gern verwenden, wenn es passt: ${rest.length ? rest.join(', ') : '–'}`);
     z.push(`- Grundvorrat (Zwiebeln, Knoblauch, Gewürze, Öl, Reis …) haben wir da, gerade leer: ${leer.length ? leer.join(', ') : '–'}`);
     z.push(`- Diese Rezepte haben wir schon, bitte kein gleiches: ${rezepte.length ? [...rezepte].map((r) => r.titel).sort((a, b) => a.localeCompare(b, 'de')).join(', ') : '–'}`);
   }
   return z.join('\n');
+}
+
+/** Reste getrennt: was bald weg muss und was noch hält */
+function resteZeilen(vorrat, heute) {
+  const alle = reste(vorrat, heute);
+  const bald = alle.filter(restDringend).map(restText);
+  const haelt = alle.filter((r) => !restDringend(r)).map(restText);
+  const z = [];
+  if (bald.length) z.push(`- Reste, die bald weg müssen (in den nächsten 1 bis 2 Tagen): ${bald.join(', ')}.`);
+  if (haelt.length) z.push(`- Noch da und hält eine Weile (Tiefkühl, Sahne, Kartoffeln, Käse …): ${haelt.join(', ')}. Gern mal einbauen, aber kein Muss. Bitte nicht jedes Gericht darum herum bauen.`);
+  return z;
+}
+
+/** Hauptzutaten eines Rezepts (ohne Grundvorrat und Wasser), für die Abwechslung */
+function hauptzutaten(rezept, vorrat) {
+  return (rezept.zutaten ?? [])
+    .filter((z) => !nichtKaufen(z.name) && !istGrund(z.name, vorrat))
+    .slice(0, 5)
+    .map((z) => z.name.replace(/\s*\([^)]*\)/g, '').trim());
+}
+
+/** Die letzten Abende vor einem Tag, mit Hauptzutaten: „Do: Spinat-Gratin (Spinat, Kartoffeln, Sahne)“ */
+function letzteAbende({ rezepte, gegessen, wochenplan, vorrat, abend, anzahl = 3 }) {
+  const nachId = new Map(rezepte.map((r) => [r.id, r]));
+  const tage = new Map();
+  for (const p of wochenplan) if (p.rezept_id && p.datum < abend) tage.set(p.datum, p.rezept_id);
+  for (const g of gegessen) if (g.datum < abend) tage.set(g.datum, g.rezept_id);
+  return [...tage.entries()]
+    .filter(([d]) => tageZwischen(d, abend) <= 4)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, anzahl)
+    .map(([d, id]) => nachId.get(id) && `${wochentagName(d).slice(0, 2)}: ${nachId.get(id).titel} (${hauptzutaten(nachId.get(id), vorrat).join(', ')})`)
+    .filter(Boolean);
 }
 
 /**
@@ -146,7 +180,6 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   const allein = planHeute?.fuer;
   const personen = allein ? 1 : HAUSHALT_PERSONEN;
   const fischOk = !!planHeute?.fisch_ok;
-  const rest = reste(vorrat, heute);
   const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
   const titel = new Map(rezepte.map((r) => [r.id, r.titel]));
   const kuerzlich = [...new Set([
@@ -163,14 +196,17 @@ export function heuteText({ rezepte, bewertungen, gegessen, vorrat, wochenplan =
   z.push(`Hallo, hilf mir bitte, ein Abendessen für ${istHeute ? `heute (${wochentagName(abend)}, ${kurzDatum(abend)})` : `${wochentagName(abend)}, ${kurzDatum(abend)}`} zu finden. Es essen ${allein ? `nur ich (${allein})` : `${HAUSHALT_PERSONEN} Personen`}.`);
   z.push('');
   z.push('So gehen wir vor:');
-  z.push('1. Schlag mir 3 verschiedene Gerichte vor, die es in unserer Sammlung noch nicht gibt (Liste unten). Pro Gericht: Name, ein Satz dazu, Dauer, Geräte, welche Reste es verbraucht, was ich noch kaufen müsste und was der Thermomix übernehmen kann.');
+  z.push('1. Schlag mir 3 verschiedene Gerichte vor, die es in unserer Sammlung noch nicht gibt (Liste unten). Pro Gericht: Name, ein Satz dazu, Dauer, Geräte, welche Reste es verbraucht (falls welche), was ich noch kaufen müsste und was der Thermomix übernehmen kann.');
   z.push('2. Ich sage dir, was mir gefällt und was nicht. Dann schlägst du neue vor oder passt eins an, so lange, bis ich eins auswähle.');
   z.push(`3. Erst wenn ich sage „das nehmen wir“, gibst du genau dieses eine Rezept als JSON in einem Codeblock aus (Format unten). Mengen für ${personen} ${personen === 1 ? 'Person' : 'Personen'}.`);
   z.push('');
   z.push('Was mir wichtig ist:');
-  z.push(rest.length
-    ? `- Zuerst die Reste verbrauchen, die weg müssen: ${rest.map(restText).join(', ')}. Mindestens ein Vorschlag soll möglichst viele davon nutzen.`
-    : '- Gerade sind keine Reste da. Lieber Gerichte mit wenigen frischen Zutaten, damit nichts übrig bleibt.');
+  const vorher = letzteAbende({ rezepte, gegessen, wochenplan, vorrat, abend });
+  z.push('- Abwechslung ist uns sehr wichtig. Die 3 Vorschläge sollen sich untereinander deutlich unterscheiden: andere Küche, andere Hauptzutat, andere Beilage, nicht dreimal Soße mit Sahne.');
+  if (vorher.length) z.push(`- Die letzten Abende gab es: ${vorher.join('; ')}. Bitte ${wann} etwas ganz anderes, nicht wieder dieselbe Hauptzutat, Beilage oder Soßenart. Reste sind kein Grund, ähnlich weiterzukochen.`);
+  const restZ = resteZeilen(vorrat, heute);
+  if (restZ.length) z.push(...restZ, '- Höchstens ein Vorschlag darf sich um die Reste drehen, die anderen sind frei.');
+  else z.push('- Gerade sind keine Reste da. Lieber Gerichte mit wenigen frischen Zutaten, damit nichts übrig bleibt.');
   z.push(`- Grundvorrat haben wir da (Zwiebeln, Knoblauch, Gewürze, Öl, Reis, Nudeln, Mehl, Butter, Eier …)${leer.length ? `, gerade leer: ${leer.join(', ')}` : ''}.`);
   z.push('- Möglichst wenig zusätzlich einkaufen. Alltagstauglich, eher 20 bis 45 Minuten.');
   z.push(fischOk ? `- Fisch und Meeresfrüchte sind ${wann} erlaubt.` : '- Kein Fisch und keine Meeresfrüchte, nichts aus dem Meer.');
@@ -237,7 +273,8 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('- Die Woche soll aufeinander abgestimmt sein: abwechslungsreich, aber so, dass wir beim Einkaufen alles verbrauchen. Verderbliches (frische Kräuter, Sahne, Joghurt, Feta, Salat, offenes Gemüse, Hackfleisch) in mehreren Gerichten derselben Woche aufbrauchen und auf übliche Packungsgrößen achten.');
   z.push('- Gerichte mit schnell verderblichen Zutaten an den Anfang der Woche, Haltbares (Nudeln, Reis, Dosen, Tiefkühl) eher ans Ende.');
   z.push('- Kein Gericht, das wir in den letzten 7 Tagen gegessen haben.');
-  z.push('- Reste aus dem Vorrat zuerst verbrauchen. Den Grundvorrat (Zwiebeln, Knoblauch, Gewürze, Öl, Reis …) haben wir immer da.');
+  z.push('- Viel Abwechslung von Abend zu Abend: zwei Abende hintereinander nicht dieselbe Hauptzutat, Beilage (z. B. zweimal Kartoffeln) oder Soßenart (z. B. zweimal Sahne).');
+  z.push('- Reste, die bald weg müssen, früh in der Woche verbrauchen. Was noch hält (Tiefkühl, Sahne, Kartoffeln), darf warten. Den Grundvorrat (Zwiebeln, Knoblauch, Gewürze, Öl, Reis …) haben wir immer da.');
   z.push('- Ein Abend darf "frei" sein.');
   if (wunsch.trim()) z.push(`- Unsere Wünsche für diese Woche: ${wunsch.trim().replace(/\s+/g, ' ')}`);
   z.push('');
@@ -277,9 +314,9 @@ export function exportText({ rezepte, bewertungen, gegessen, vorrat, wochenplan,
   z.push('');
 
   z.push('Vorrat:');
-  const rest = reste(vorrat, heute).map(restText);
   const leer = grundvorrat(vorrat, rezepte).filter((g) => istLeer(g.status)).map((g) => g.zutat);
-  z.push(`- Reste, bitte verbrauchen: ${rest.length ? rest.join(', ') : '–'}`);
+  const restZ = resteZeilen(vorrat, heute);
+  z.push(...(restZ.length ? restZ : ['- Reste: –']));
   z.push(`- Grundvorrat gerade leer: ${leer.length ? leer.join(', ') : '–'}`);
 
   const geplant = wochenTage
